@@ -8,9 +8,9 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.19.6
+#       jupytext_version: 1.19.7
 #   kernelspec:
-#     display_name: general-venv-p313 (3.13.17)
+#     display_name: general-venv-p313 (3.13.18)
 #     language: python
 #     name: python3
 # ---
@@ -33,50 +33,19 @@
 # ## Python Imports
 
 # %%
-# Standard Library
-import os
+import pandas as pd
 import sys
-import warnings
 
-from IPython.display import display, Markdown
+from IPython.display import Markdown, display
 from pathlib import Path
 
-# Data Handling
-import pandas as pd
+src_directory = str(Path.cwd().parents[2] / "src")
+if src_directory not in sys.path:
+    sys.path.append(src_directory)
 
-# Suppress warnings
-warnings.filterwarnings("ignore")
-
-# Pandas display options
-pd.set_option("display.float_format", lambda x: f"%.2f" % x)
-
-# %%
-# Add the source subdirectory to the system path to allow import config from settings.py
-current_directory = Path(os.getcwd())
-website_base_directory = current_directory.parent.parent.parent
-src_directory = website_base_directory / "src"
-sys.path.append(str(src_directory)) if str(src_directory) not in sys.path else None
-
-# Import settings.py
 from settings import config
 
-# Add configured directories from config to path
-SOURCE_DIR = config("SOURCE_DIR")
-(
-    sys.path.append(str(Path(SOURCE_DIR)))
-    if str(Path(SOURCE_DIR)) not in sys.path
-    else None
-)
-
-# Add other configured directories
-BASE_DIR = config("BASE_DIR")
-CONTENT_DIR = config("CONTENT_DIR")
-POSTS_DIR = config("POSTS_DIR")
-PAGES_DIR = config("PAGES_DIR")
-PUBLIC_DIR = config("PUBLIC_DIR")
-SOURCE_DIR = config("SOURCE_DIR")
 DATA_DIR = config("DATA_DIR")
-DATA_MANUAL_DIR = config("DATA_MANUAL_DIR")
 
 # %% [markdown]
 # ## Python Functions
@@ -93,10 +62,14 @@ DATA_MANUAL_DIR = config("DATA_MANUAL_DIR")
 
 # %%
 from load_data import load_data
+from pandas_set_decimal_places import pandas_set_decimal_places
 from plot_time_series import plot_time_series
 from run_regression import run_regression
 from summary_stats import summary_stats
 from yf_pull_data import yf_pull_data
+
+# %%
+pandas_set_decimal_places(2)
 
 # %% [markdown]
 # ## Data Overview
@@ -182,7 +155,7 @@ for fund in fund_list:
         ticker=fund,
         source="Yahoo_Finance",
         asset_class="Exchange_Traded_Funds",
-        timeframe="Daily",
+        timeframe="day",
         file_format="pickle",
     )
 
@@ -740,7 +713,7 @@ corr_data = pd.DataFrame()
 for fund in ["QQQ", "SPY", "DIA", "TLT"]:
     df = fund_data[fund]
     df[f"{fund}_Return"] = df[f"{fund}_Adj_Close"].pct_change()
-    corr_data = pd.concat([corr_data, df[[f"{fund}_Return"]]], axis=1)
+    corr_data = pd.concat([corr_data, df[[f"{fund}_Return"]]], axis=1, sort=False)
 
 corr_data = corr_data.dropna()
 corr_data = corr_data[corr_data.index >= "2010-02-11"]
@@ -749,7 +722,9 @@ corr_data = corr_data[corr_data.index <= "2020-10-04"]
 display(Markdown("Table E13: QQQ, SPY, DIA, and TLT Daily Returns"))
 display(corr_data)
 
-display(Markdown("Table E14: Correlation Matrix of QQQ, SPY, DIA, and TLT Daily Returns"))
+display(
+    Markdown("Table E14: Correlation Matrix of QQQ, SPY, DIA, and TLT Daily Returns")
+)
 display(corr_data.corr())
 
 # %% [markdown]
@@ -763,7 +738,7 @@ lev_corr_data = pd.DataFrame()
 for fund in ["TQQQ", "UPRO", "UDOW", "TMF"]:
     df = fund_data[fund]
     df[f"{fund}_Return"] = df[f"{fund}_Adj_Close"].pct_change()
-    lev_corr_data = pd.concat([lev_corr_data, df[[f"{fund}_Return"]]], axis=1)
+    lev_corr_data = pd.concat([lev_corr_data, df[[f"{fund}_Return"]]], axis=1, sort=False)
 
 lev_corr_data = lev_corr_data.dropna()
 lev_corr_data = lev_corr_data[lev_corr_data.index <= "2020-10-04"]
@@ -771,7 +746,9 @@ lev_corr_data = lev_corr_data[lev_corr_data.index <= "2020-10-04"]
 display(Markdown("Table E15: TQQQ, UPRO, UDOW, and TMF Daily Returns"))
 display(lev_corr_data)
 
-display(Markdown("Table E16: Correlation Matrix of TQQQ, UPRO, UDOW, and TMF Daily Returns"))
+display(
+    Markdown("Table E16: Correlation Matrix of TQQQ, UPRO, UDOW, and TMF Daily Returns")
+)
 display(lev_corr_data.corr())
 
 # %% [markdown]
@@ -1140,7 +1117,11 @@ for k in rebalance_interval_results.index:
         )
         rebalance_interval_results.loc[k, col] = df_k["Strategy_Adj_Close"].iloc[-1]
 
-display(Markdown("Figure 10: Strategy performance on 9/2/20 as a function of rebalancing interval"))
+display(
+    Markdown(
+        "Figure 10: Strategy performance on 9/2/20 as a function of rebalancing interval"
+    )
+)
 display(rebalance_interval_results)
 
 # %% [markdown]
@@ -1178,7 +1159,7 @@ for fund in fund_list:
         ticker=fund,
         source="Yahoo_Finance",
         asset_class="Exchange_Traded_Funds",
-        timeframe="Daily",
+        timeframe="day",
         file_format="pickle",
     )
 
@@ -1925,7 +1906,7 @@ for fund in fund_list:
         ticker=fund,
         source="Yahoo_Finance",
         asset_class="Exchange_Traded_Funds",
-        timeframe="Daily",
+        timeframe="day",
         file_format="pickle",
     )
 
@@ -2079,7 +2060,7 @@ data = load_data(
     ticker="VBMFX",
     source="Yahoo_Finance",
     asset_class="Mutual_Funds",
-    timeframe="Daily",
+    timeframe="day",
     file_format="pickle",
 )
 

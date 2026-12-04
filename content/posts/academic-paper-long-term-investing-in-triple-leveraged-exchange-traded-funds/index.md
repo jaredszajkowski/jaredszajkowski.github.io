@@ -33,52 +33,19 @@ A note on the numbering of figures and tables: figures that reproduce a figure f
 
 
 ```python
-# Standard Library
-import os
+import pandas as pd
 import sys
-import warnings
 
-from IPython.display import display, Markdown
+from IPython.display import Markdown, display
 from pathlib import Path
 
-# Data Handling
-import pandas as pd
+src_directory = str(Path.cwd().parents[2] / "src")
+if src_directory not in sys.path:
+    sys.path.append(src_directory)
 
-# Suppress warnings
-warnings.filterwarnings("ignore")
-
-# Pandas display options
-pd.set_option("display.float_format", lambda x: f"%.2f" % x)
-```
-
-
-```python
-# Add the source subdirectory to the system path to allow import config from settings.py
-current_directory = Path(os.getcwd())
-website_base_directory = current_directory.parent.parent.parent
-src_directory = website_base_directory / "src"
-sys.path.append(str(src_directory)) if str(src_directory) not in sys.path else None
-
-# Import settings.py
 from settings import config
 
-# Add configured directories from config to path
-SOURCE_DIR = config("SOURCE_DIR")
-(
-    sys.path.append(str(Path(SOURCE_DIR)))
-    if str(Path(SOURCE_DIR)) not in sys.path
-    else None
-)
-
-# Add other configured directories
-BASE_DIR = config("BASE_DIR")
-CONTENT_DIR = config("CONTENT_DIR")
-POSTS_DIR = config("POSTS_DIR")
-PAGES_DIR = config("PAGES_DIR")
-PUBLIC_DIR = config("PUBLIC_DIR")
-SOURCE_DIR = config("SOURCE_DIR")
 DATA_DIR = config("DATA_DIR")
-DATA_MANUAL_DIR = config("DATA_MANUAL_DIR")
 ```
 
 ## Python Functions
@@ -95,10 +62,16 @@ Here are the functions needed for this project:
 
 ```python
 from load_data import load_data
+from pandas_set_decimal_places import pandas_set_decimal_places
 from plot_time_series import plot_time_series
 from run_regression import run_regression
 from summary_stats import summary_stats
 from yf_pull_data import yf_pull_data
+```
+
+
+```python
+pandas_set_decimal_places(2)
 ```
 
 ## Data Overview
@@ -168,6 +141,264 @@ for fund in fund_list:
     )
 ```
 
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:604: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:606: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:604: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:606: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:604: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:606: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:604: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:606: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:604: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:606: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:604: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:606: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:604: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:606: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:604: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:606: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:604: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:606: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      splits.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
 ## Create Data Dictionary
 
 Then, create a dictionary to hold the data for each ETF.
@@ -184,7 +415,7 @@ for fund in fund_list:
         ticker=fund,
         source="Yahoo_Finance",
         asset_class="Exchange_Traded_Funds",
-        timeframe="Daily",
+        timeframe="day",
         file_format="pickle",
     )
 
@@ -3363,7 +3594,7 @@ corr_data = pd.DataFrame()
 for fund in ["QQQ", "SPY", "DIA", "TLT"]:
     df = fund_data[fund]
     df[f"{fund}_Return"] = df[f"{fund}_Adj_Close"].pct_change()
-    corr_data = pd.concat([corr_data, df[[f"{fund}_Return"]]], axis=1)
+    corr_data = pd.concat([corr_data, df[[f"{fund}_Return"]]], axis=1, sort=False)
 
 corr_data = corr_data.dropna()
 corr_data = corr_data[corr_data.index >= "2010-02-11"]
@@ -3372,7 +3603,9 @@ corr_data = corr_data[corr_data.index <= "2020-10-04"]
 display(Markdown("Table E13: QQQ, SPY, DIA, and TLT Daily Returns"))
 display(corr_data)
 
-display(Markdown("Table E14: Correlation Matrix of QQQ, SPY, DIA, and TLT Daily Returns"))
+display(
+    Markdown("Table E14: Correlation Matrix of QQQ, SPY, DIA, and TLT Daily Returns")
+)
 display(corr_data.corr())
 ```
 
@@ -3570,7 +3803,7 @@ lev_corr_data = pd.DataFrame()
 for fund in ["TQQQ", "UPRO", "UDOW", "TMF"]:
     df = fund_data[fund]
     df[f"{fund}_Return"] = df[f"{fund}_Adj_Close"].pct_change()
-    lev_corr_data = pd.concat([lev_corr_data, df[[f"{fund}_Return"]]], axis=1)
+    lev_corr_data = pd.concat([lev_corr_data, df[[f"{fund}_Return"]]], axis=1, sort=False)
 
 lev_corr_data = lev_corr_data.dropna()
 lev_corr_data = lev_corr_data[lev_corr_data.index <= "2020-10-04"]
@@ -3578,7 +3811,9 @@ lev_corr_data = lev_corr_data[lev_corr_data.index <= "2020-10-04"]
 display(Markdown("Table E15: TQQQ, UPRO, UDOW, and TMF Daily Returns"))
 display(lev_corr_data)
 
-display(Markdown("Table E16: Correlation Matrix of TQQQ, UPRO, UDOW, and TMF Daily Returns"))
+display(
+    Markdown("Table E16: Correlation Matrix of TQQQ, UPRO, UDOW, and TMF Daily Returns")
+)
 display(lev_corr_data.corr())
 ```
 
@@ -4538,7 +4773,11 @@ for k in rebalance_interval_results.index:
         )
         rebalance_interval_results.loc[k, col] = df_k["Strategy_Adj_Close"].iloc[-1]
 
-display(Markdown("Figure 10: Strategy performance on 9/2/20 as a function of rebalancing interval"))
+display(
+    Markdown(
+        "Figure 10: Strategy performance on 9/2/20 as a function of rebalancing interval"
+    )
+)
 display(rebalance_interval_results)
 ```
 
@@ -4632,6 +4871,23 @@ yf_pull_data(
 )
 ```
 
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
 
 
 
@@ -4673,7 +4929,7 @@ yf_pull_data(
   <tbody>
     <tr>
       <th>2002-07-30</th>
-      <td>40.00</td>
+      <td>39.87</td>
       <td>81.77</td>
       <td>82.12</td>
       <td>81.70</td>
@@ -4682,7 +4938,7 @@ yf_pull_data(
     </tr>
     <tr>
       <th>2002-07-31</th>
-      <td>40.37</td>
+      <td>40.23</td>
       <td>82.52</td>
       <td>82.58</td>
       <td>82.05</td>
@@ -4691,7 +4947,7 @@ yf_pull_data(
     </tr>
     <tr>
       <th>2002-08-01</th>
-      <td>40.53</td>
+      <td>40.40</td>
       <td>82.86</td>
       <td>82.90</td>
       <td>82.52</td>
@@ -4700,7 +4956,7 @@ yf_pull_data(
     </tr>
     <tr>
       <th>2002-08-02</th>
-      <td>40.85</td>
+      <td>40.71</td>
       <td>83.50</td>
       <td>83.70</td>
       <td>82.90</td>
@@ -4709,7 +4965,7 @@ yf_pull_data(
     </tr>
     <tr>
       <th>2002-08-05</th>
-      <td>41.05</td>
+      <td>40.91</td>
       <td>83.92</td>
       <td>83.92</td>
       <td>83.53</td>
@@ -4726,53 +4982,53 @@ yf_pull_data(
       <td>...</td>
     </tr>
     <tr>
-      <th>2026-10-22</th>
-      <td>91.20</td>
-      <td>91.20</td>
-      <td>91.40</td>
-      <td>90.65</td>
-      <td>90.75</td>
-      <td>16518600</td>
+      <th>2026-11-27</th>
+      <td>91.66</td>
+      <td>91.66</td>
+      <td>91.98</td>
+      <td>91.65</td>
+      <td>91.88</td>
+      <td>4738800</td>
     </tr>
     <tr>
-      <th>2026-10-23</th>
-      <td>91.05</td>
-      <td>91.05</td>
-      <td>91.25</td>
-      <td>91.01</td>
-      <td>91.23</td>
-      <td>32715900</td>
+      <th>2026-11-30</th>
+      <td>91.63</td>
+      <td>91.63</td>
+      <td>91.70</td>
+      <td>91.33</td>
+      <td>91.57</td>
+      <td>9721800</td>
     </tr>
     <tr>
-      <th>2026-10-26</th>
-      <td>91.12</td>
-      <td>91.12</td>
-      <td>91.27</td>
-      <td>91.04</td>
-      <td>91.16</td>
-      <td>11267200</td>
+      <th>2026-12-01</th>
+      <td>90.52</td>
+      <td>90.52</td>
+      <td>91.02</td>
+      <td>90.51</td>
+      <td>90.98</td>
+      <td>10927700</td>
     </tr>
     <tr>
-      <th>2026-10-27</th>
-      <td>91.10</td>
-      <td>91.10</td>
-      <td>91.16</td>
-      <td>90.99</td>
-      <td>91.06</td>
-      <td>19236700</td>
+      <th>2026-12-02</th>
+      <td>90.41</td>
+      <td>90.41</td>
+      <td>90.54</td>
+      <td>90.35</td>
+      <td>90.42</td>
+      <td>11337200</td>
     </tr>
     <tr>
-      <th>2026-10-28</th>
-      <td>90.85</td>
-      <td>90.85</td>
-      <td>91.09</td>
-      <td>90.74</td>
-      <td>91.06</td>
-      <td>10812000</td>
+      <th>2026-12-03</th>
+      <td>90.39</td>
+      <td>90.39</td>
+      <td>90.59</td>
+      <td>90.31</td>
+      <td>90.57</td>
+      <td>11008900</td>
     </tr>
   </tbody>
 </table>
-<p>6102 rows × 6 columns</p>
+<p>6127 rows × 6 columns</p>
 </div>
 
 
@@ -4790,7 +5046,7 @@ for fund in fund_list:
         ticker=fund,
         source="Yahoo_Finance",
         asset_class="Exchange_Traded_Funds",
-        timeframe="Daily",
+        timeframe="day",
         file_format="pickle",
     )
 
@@ -5909,103 +6165,103 @@ Table E21: TQQQ/TMF Rebalance Strategy Data (Full Period)
       <td>...</td>
     </tr>
     <tr>
-      <th>2026-10-22</th>
-      <td>323.71</td>
-      <td>0.51</td>
-      <td>-0.09</td>
-      <td>0.06</td>
-      <td>-0.24</td>
-      <td>-0.93</td>
-      <td>-0.82</td>
-      <td>-0.94</td>
-      <td>14.73</td>
-      <td>20.07</td>
-      <td>34.80</td>
-      <td>-0.01</td>
-      <td>-0.45</td>
-      <td>-0.78</td>
-      <td>False</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>2026-10-23</th>
-      <td>323.07</td>
+      <th>2026-11-27</th>
+      <td>238.08</td>
       <td>0.50</td>
-      <td>-0.00</td>
-      <td>-0.01</td>
-      <td>-0.24</td>
+      <td>0.08</td>
+      <td>-0.03</td>
+      <td>-0.44</td>
       <td>-0.93</td>
       <td>-0.82</td>
       <td>-0.94</td>
-      <td>14.70</td>
-      <td>19.78</td>
-      <td>34.49</td>
-      <td>-0.01</td>
-      <td>-0.46</td>
+      <td>10.83</td>
+      <td>19.76</td>
+      <td>30.59</td>
+      <td>0.00</td>
+      <td>-0.52</td>
       <td>-0.78</td>
       <td>False</td>
       <td>0.00</td>
     </tr>
     <tr>
-      <th>2026-10-26</th>
-      <td>333.50</td>
-      <td>0.51</td>
+      <th>2026-11-30</th>
+      <td>245.49</td>
+      <td>0.50</td>
       <td>0.03</td>
       <td>0.01</td>
-      <td>-0.21</td>
+      <td>-0.42</td>
       <td>-0.93</td>
       <td>-0.82</td>
       <td>-0.94</td>
-      <td>15.18</td>
-      <td>20.01</td>
-      <td>35.19</td>
+      <td>15.50</td>
+      <td>15.50</td>
+      <td>31.01</td>
+      <td>0.01</td>
+      <td>-0.51</td>
+      <td>-0.78</td>
+      <td>True</td>
       <td>0.02</td>
-      <td>-0.45</td>
+    </tr>
+    <tr>
+      <th>2026-12-01</th>
+      <td>258.94</td>
+      <td>0.48</td>
+      <td>0.05</td>
+      <td>-0.05</td>
+      <td>-0.39</td>
+      <td>-0.93</td>
+      <td>-0.82</td>
+      <td>-0.94</td>
+      <td>16.35</td>
+      <td>14.76</td>
+      <td>31.11</td>
+      <td>0.00</td>
+      <td>-0.51</td>
       <td>-0.78</td>
       <td>False</td>
       <td>0.00</td>
     </tr>
     <tr>
-      <th>2026-10-27</th>
-      <td>346.22</td>
-      <td>0.51</td>
-      <td>0.04</td>
-      <td>-0.00</td>
-      <td>-0.18</td>
-      <td>-0.93</td>
-      <td>-0.82</td>
-      <td>-0.94</td>
-      <td>15.75</td>
-      <td>19.97</td>
-      <td>35.73</td>
-      <td>0.02</td>
-      <td>-0.44</td>
-      <td>-0.78</td>
-      <td>False</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>2026-10-28</th>
-      <td>352.66</td>
-      <td>0.49</td>
-      <td>0.02</td>
+      <th>2026-12-02</th>
+      <td>254.75</td>
+      <td>0.48</td>
       <td>-0.02</td>
-      <td>-0.17</td>
+      <td>-0.00</td>
+      <td>-0.40</td>
       <td>-0.93</td>
       <td>-0.82</td>
       <td>-0.94</td>
-      <td>16.05</td>
-      <td>19.50</td>
-      <td>35.55</td>
+      <td>16.09</td>
+      <td>14.72</td>
+      <td>30.81</td>
       <td>-0.01</td>
-      <td>-0.44</td>
+      <td>-0.52</td>
+      <td>-0.78</td>
+      <td>False</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>2026-12-03</th>
+      <td>261.57</td>
+      <td>0.48</td>
+      <td>0.03</td>
+      <td>0.00</td>
+      <td>-0.38</td>
+      <td>-0.93</td>
+      <td>-0.82</td>
+      <td>-0.94</td>
+      <td>16.52</td>
+      <td>14.75</td>
+      <td>31.27</td>
+      <td>0.02</td>
+      <td>-0.51</td>
       <td>-0.78</td>
       <td>False</td>
       <td>0.00</td>
     </tr>
   </tbody>
 </table>
-<p>4204 rows × 16 columns</p>
+<p>4229 rows × 16 columns</p>
 </div>
 
 
@@ -6155,13 +6411,13 @@ Table E22: Strategy Summary Statistics
     </tr>
     <tr>
       <th>TQQQ/TMF Full Strategy</th>
-      <td>4203</td>
+      <td>4228</td>
       <td>2010-02-12</td>
-      <td>2026-10-28</td>
-      <td>0.27</td>
-      <td>0.33</td>
-      <td>0.81</td>
-      <td>0.24</td>
+      <td>2026-12-03</td>
+      <td>0.26</td>
+      <td>0.34</td>
+      <td>0.78</td>
+      <td>0.23</td>
       <td>0.17</td>
       <td>2022-11-10</td>
       <td>-0.16</td>
@@ -6171,7 +6427,7 @@ Table E22: Strategy Summary Statistics
       <td>2022-11-09</td>
       <td>NaT</td>
       <td>NaN</td>
-      <td>0.31</td>
+      <td>0.29</td>
     </tr>
   </tbody>
 </table>
@@ -6372,83 +6628,83 @@ Table E23: TMF & TLT Normalized Data (Full Period)
       <td>...</td>
     </tr>
     <tr>
-      <th>2026-10-22</th>
-      <td>0.31</td>
-      <td>0.20</td>
-      <td>0.20</td>
-      <td>0.20</td>
-      <td>0.20</td>
-      <td>2202.68</td>
-      <td>1.34</td>
-      <td>0.79</td>
-      <td>0.79</td>
-      <td>0.79</td>
-      <td>0.79</td>
-      <td>62.18</td>
-    </tr>
-    <tr>
-      <th>2026-10-23</th>
+      <th>2026-11-27</th>
       <td>0.30</td>
       <td>0.20</td>
       <td>0.20</td>
       <td>0.20</td>
       <td>0.20</td>
-      <td>923.75</td>
-      <td>1.33</td>
+      <td>1362.32</td>
+      <td>1.34</td>
       <td>0.79</td>
       <td>0.79</td>
       <td>0.79</td>
       <td>0.80</td>
-      <td>33.30</td>
+      <td>35.48</td>
     </tr>
     <tr>
-      <th>2026-10-26</th>
-      <td>0.31</td>
-      <td>0.20</td>
-      <td>0.20</td>
-      <td>0.20</td>
-      <td>0.20</td>
-      <td>687.50</td>
-      <td>1.34</td>
-      <td>0.79</td>
-      <td>0.79</td>
-      <td>0.79</td>
-      <td>0.79</td>
-      <td>23.38</td>
-    </tr>
-    <tr>
-      <th>2026-10-27</th>
+      <th>2026-11-30</th>
       <td>0.30</td>
       <td>0.20</td>
       <td>0.20</td>
       <td>0.20</td>
       <td>0.20</td>
-      <td>763.49</td>
+      <td>1148.66</td>
       <td>1.34</td>
       <td>0.79</td>
       <td>0.79</td>
       <td>0.79</td>
       <td>0.79</td>
-      <td>18.52</td>
+      <td>33.10</td>
     </tr>
     <tr>
-      <th>2026-10-28</th>
-      <td>0.30</td>
+      <th>2026-12-01</th>
+      <td>0.29</td>
+      <td>0.19</td>
+      <td>0.19</td>
+      <td>0.19</td>
       <td>0.20</td>
-      <td>0.20</td>
-      <td>0.20</td>
-      <td>0.20</td>
-      <td>1301.67</td>
-      <td>1.33</td>
-      <td>0.79</td>
-      <td>0.79</td>
-      <td>0.79</td>
-      <td>0.79</td>
-      <td>33.28</td>
+      <td>1216.78</td>
+      <td>1.32</td>
+      <td>0.78</td>
+      <td>0.78</td>
+      <td>0.78</td>
+      <td>0.78</td>
+      <td>56.05</td>
+    </tr>
+    <tr>
+      <th>2026-12-02</th>
+      <td>0.29</td>
+      <td>0.19</td>
+      <td>0.19</td>
+      <td>0.19</td>
+      <td>0.19</td>
+      <td>1004.28</td>
+      <td>1.31</td>
+      <td>0.78</td>
+      <td>0.77</td>
+      <td>0.77</td>
+      <td>0.78</td>
+      <td>27.16</td>
+    </tr>
+    <tr>
+      <th>2026-12-03</th>
+      <td>0.29</td>
+      <td>0.19</td>
+      <td>0.19</td>
+      <td>0.19</td>
+      <td>0.19</td>
+      <td>776.49</td>
+      <td>1.31</td>
+      <td>0.78</td>
+      <td>0.77</td>
+      <td>0.77</td>
+      <td>0.78</td>
+      <td>22.88</td>
     </tr>
   </tbody>
 </table>
-<p>4412 rows × 12 columns</p>
+<p>4437 rows × 12 columns</p>
 </div>
 
 
@@ -6659,7 +6915,7 @@ Table E24: Annual Correlation of TQQQ and TMF Daily Returns
     </tr>
     <tr>
       <th>2026</th>
-      <td>0.20</td>
+      <td>0.09</td>
     </tr>
   </tbody>
 </table>
@@ -6934,45 +7190,22 @@ Table E25: TQQQ/TMF Black Swan Strategy Data (Full Period)
       <td>...</td>
     </tr>
     <tr>
-      <th>2026-10-22</th>
-      <td>323.71</td>
-      <td>0.51</td>
-      <td>1.48</td>
-      <td>-0.09</td>
-      <td>0.06</td>
-      <td>-0.24</td>
-      <td>-0.93</td>
-      <td>-0.82</td>
-      <td>-0.94</td>
-      <td>13.95</td>
-      <td>19.01</td>
-      <td>0.00</td>
-      <td>32.96</td>
-      <td>-0.01</td>
-      <td>-0.45</td>
-      <td>-0.78</td>
-      <td>False</td>
-      <td>False</td>
-      <td>False</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>2026-10-23</th>
-      <td>323.07</td>
+      <th>2026-11-27</th>
+      <td>238.08</td>
       <td>0.50</td>
-      <td>1.48</td>
-      <td>-0.00</td>
-      <td>-0.01</td>
-      <td>-0.24</td>
+      <td>1.50</td>
+      <td>0.08</td>
+      <td>-0.03</td>
+      <td>-0.44</td>
       <td>-0.93</td>
       <td>-0.82</td>
       <td>-0.94</td>
-      <td>13.92</td>
-      <td>18.74</td>
+      <td>10.26</td>
+      <td>18.71</td>
       <td>0.00</td>
-      <td>32.66</td>
-      <td>-0.01</td>
-      <td>-0.46</td>
+      <td>28.98</td>
+      <td>0.00</td>
+      <td>-0.52</td>
       <td>-0.78</td>
       <td>False</td>
       <td>False</td>
@@ -6980,22 +7213,45 @@ Table E25: TQQQ/TMF Black Swan Strategy Data (Full Period)
       <td>0.00</td>
     </tr>
     <tr>
-      <th>2026-10-26</th>
-      <td>333.50</td>
-      <td>0.51</td>
-      <td>1.48</td>
+      <th>2026-11-30</th>
+      <td>245.49</td>
+      <td>0.50</td>
+      <td>1.50</td>
       <td>0.03</td>
       <td>0.01</td>
-      <td>-0.21</td>
+      <td>-0.42</td>
       <td>-0.93</td>
       <td>-0.82</td>
       <td>-0.94</td>
-      <td>14.37</td>
-      <td>18.96</td>
+      <td>14.69</td>
+      <td>14.69</td>
       <td>0.00</td>
-      <td>33.33</td>
+      <td>29.37</td>
+      <td>0.01</td>
+      <td>-0.51</td>
+      <td>-0.78</td>
+      <td>True</td>
+      <td>False</td>
+      <td>False</td>
       <td>0.02</td>
-      <td>-0.45</td>
+    </tr>
+    <tr>
+      <th>2026-12-01</th>
+      <td>258.94</td>
+      <td>0.48</td>
+      <td>1.48</td>
+      <td>0.05</td>
+      <td>-0.05</td>
+      <td>-0.39</td>
+      <td>-0.93</td>
+      <td>-0.82</td>
+      <td>-0.94</td>
+      <td>15.49</td>
+      <td>13.98</td>
+      <td>0.00</td>
+      <td>29.47</td>
+      <td>0.00</td>
+      <td>-0.51</td>
       <td>-0.78</td>
       <td>False</td>
       <td>False</td>
@@ -7003,45 +7259,45 @@ Table E25: TQQQ/TMF Black Swan Strategy Data (Full Period)
       <td>0.00</td>
     </tr>
     <tr>
-      <th>2026-10-27</th>
-      <td>346.22</td>
-      <td>0.51</td>
+      <th>2026-12-02</th>
+      <td>254.75</td>
+      <td>0.48</td>
       <td>1.48</td>
-      <td>0.04</td>
-      <td>-0.00</td>
-      <td>-0.18</td>
-      <td>-0.93</td>
-      <td>-0.82</td>
-      <td>-0.94</td>
-      <td>14.92</td>
-      <td>18.92</td>
-      <td>0.00</td>
-      <td>33.84</td>
-      <td>0.02</td>
-      <td>-0.44</td>
-      <td>-0.78</td>
-      <td>False</td>
-      <td>False</td>
-      <td>False</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>2026-10-28</th>
-      <td>352.66</td>
-      <td>0.49</td>
-      <td>1.48</td>
-      <td>0.02</td>
       <td>-0.02</td>
-      <td>-0.17</td>
+      <td>-0.00</td>
+      <td>-0.40</td>
       <td>-0.93</td>
       <td>-0.82</td>
       <td>-0.94</td>
-      <td>15.20</td>
-      <td>18.47</td>
+      <td>15.24</td>
+      <td>13.94</td>
       <td>0.00</td>
-      <td>33.67</td>
+      <td>29.18</td>
       <td>-0.01</td>
-      <td>-0.44</td>
+      <td>-0.52</td>
+      <td>-0.78</td>
+      <td>False</td>
+      <td>False</td>
+      <td>False</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>2026-12-03</th>
+      <td>261.57</td>
+      <td>0.48</td>
+      <td>1.48</td>
+      <td>0.03</td>
+      <td>0.00</td>
+      <td>-0.38</td>
+      <td>-0.93</td>
+      <td>-0.82</td>
+      <td>-0.94</td>
+      <td>15.65</td>
+      <td>13.97</td>
+      <td>0.00</td>
+      <td>29.62</td>
+      <td>0.02</td>
+      <td>-0.51</td>
       <td>-0.78</td>
       <td>False</td>
       <td>False</td>
@@ -7050,7 +7306,7 @@ Table E25: TQQQ/TMF Black Swan Strategy Data (Full Period)
     </tr>
   </tbody>
 </table>
-<p>4204 rows × 20 columns</p>
+<p>4229 rows × 20 columns</p>
 </div>
 
 
@@ -7200,13 +7456,13 @@ Table E26: Strategy Summary Statistics
     </tr>
     <tr>
       <th>TQQQ/TMF Full Strategy</th>
-      <td>4203</td>
+      <td>4228</td>
       <td>2010-02-12</td>
-      <td>2026-10-28</td>
-      <td>0.27</td>
-      <td>0.33</td>
-      <td>0.81</td>
-      <td>0.24</td>
+      <td>2026-12-03</td>
+      <td>0.26</td>
+      <td>0.34</td>
+      <td>0.78</td>
+      <td>0.23</td>
       <td>0.17</td>
       <td>2022-11-10</td>
       <td>-0.16</td>
@@ -7216,17 +7472,17 @@ Table E26: Strategy Summary Statistics
       <td>2022-11-09</td>
       <td>NaT</td>
       <td>NaN</td>
-      <td>0.31</td>
+      <td>0.29</td>
     </tr>
     <tr>
       <th>TQQQ/TMF Full BS</th>
-      <td>4203</td>
+      <td>4228</td>
       <td>2010-02-12</td>
-      <td>2026-10-28</td>
-      <td>0.26</td>
+      <td>2026-12-03</td>
+      <td>0.25</td>
       <td>0.32</td>
-      <td>0.81</td>
-      <td>0.23</td>
+      <td>0.78</td>
+      <td>0.22</td>
       <td>0.17</td>
       <td>2022-11-10</td>
       <td>-0.12</td>
@@ -7236,7 +7492,7 @@ Table E26: Strategy Summary Statistics
       <td>2022-11-09</td>
       <td>NaT</td>
       <td>NaN</td>
-      <td>0.30</td>
+      <td>0.29</td>
     </tr>
   </tbody>
 </table>
@@ -7308,6 +7564,23 @@ yf_pull_data(
 )
 ```
 
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
 
 
 
@@ -7349,7 +7622,7 @@ yf_pull_data(
   <tbody>
     <tr>
       <th>2003-09-29</th>
-      <td>48.74</td>
+      <td>48.57</td>
       <td>102.17</td>
       <td>102.30</td>
       <td>102.10</td>
@@ -7358,7 +7631,7 @@ yf_pull_data(
     </tr>
     <tr>
       <th>2003-09-30</th>
-      <td>49.00</td>
+      <td>48.82</td>
       <td>102.70</td>
       <td>102.74</td>
       <td>102.29</td>
@@ -7367,7 +7640,7 @@ yf_pull_data(
     </tr>
     <tr>
       <th>2003-10-01</th>
-      <td>48.97</td>
+      <td>48.80</td>
       <td>102.65</td>
       <td>102.75</td>
       <td>102.60</td>
@@ -7376,7 +7649,7 @@ yf_pull_data(
     </tr>
     <tr>
       <th>2003-10-02</th>
-      <td>48.90</td>
+      <td>48.72</td>
       <td>102.49</td>
       <td>102.65</td>
       <td>102.01</td>
@@ -7385,7 +7658,7 @@ yf_pull_data(
     </tr>
     <tr>
       <th>2003-10-03</th>
-      <td>48.54</td>
+      <td>48.37</td>
       <td>101.75</td>
       <td>102.05</td>
       <td>101.70</td>
@@ -7402,53 +7675,53 @@ yf_pull_data(
       <td>...</td>
     </tr>
     <tr>
-      <th>2026-10-22</th>
-      <td>96.12</td>
-      <td>96.12</td>
-      <td>96.23</td>
-      <td>95.62</td>
-      <td>95.69</td>
-      <td>10825400</td>
+      <th>2026-11-27</th>
+      <td>96.24</td>
+      <td>96.24</td>
+      <td>96.49</td>
+      <td>96.22</td>
+      <td>96.41</td>
+      <td>5231100</td>
     </tr>
     <tr>
-      <th>2026-10-23</th>
-      <td>95.96</td>
-      <td>95.96</td>
-      <td>96.13</td>
-      <td>95.91</td>
-      <td>96.10</td>
-      <td>7447200</td>
-    </tr>
-    <tr>
-      <th>2026-10-26</th>
-      <td>96.05</td>
-      <td>96.05</td>
+      <th>2026-11-30</th>
       <td>96.20</td>
-      <td>95.99</td>
-      <td>96.10</td>
-      <td>9410800</td>
-    </tr>
-    <tr>
-      <th>2026-10-27</th>
-      <td>96.09</td>
-      <td>96.09</td>
-      <td>96.14</td>
-      <td>95.98</td>
-      <td>96.01</td>
-      <td>8173800</td>
-    </tr>
-    <tr>
-      <th>2026-10-28</th>
-      <td>95.89</td>
-      <td>95.89</td>
+      <td>96.20</td>
+      <td>96.27</td>
+      <td>96.00</td>
       <td>96.12</td>
-      <td>95.78</td>
-      <td>96.08</td>
-      <td>14611900</td>
+      <td>12623600</td>
+    </tr>
+    <tr>
+      <th>2026-12-01</th>
+      <td>95.23</td>
+      <td>95.23</td>
+      <td>95.62</td>
+      <td>95.22</td>
+      <td>95.62</td>
+      <td>15998700</td>
+    </tr>
+    <tr>
+      <th>2026-12-02</th>
+      <td>95.21</td>
+      <td>95.21</td>
+      <td>95.28</td>
+      <td>95.10</td>
+      <td>95.18</td>
+      <td>13240800</td>
+    </tr>
+    <tr>
+      <th>2026-12-03</th>
+      <td>95.23</td>
+      <td>95.23</td>
+      <td>95.34</td>
+      <td>95.15</td>
+      <td>95.32</td>
+      <td>13223900</td>
     </tr>
   </tbody>
 </table>
-<p>5808 rows × 6 columns</p>
+<p>5833 rows × 6 columns</p>
 </div>
 
 
@@ -7466,7 +7739,7 @@ for fund in fund_list:
         ticker=fund,
         source="Yahoo_Finance",
         asset_class="Exchange_Traded_Funds",
-        timeframe="Daily",
+        timeframe="day",
         file_format="pickle",
     )
 
@@ -7679,103 +7952,103 @@ Table E27: UPRO/AGG Rebalance Strategy Data
       <td>...</td>
     </tr>
     <tr>
-      <th>2026-10-22</th>
-      <td>82.98</td>
-      <td>1.48</td>
-      <td>-0.04</td>
-      <td>0.01</td>
-      <td>-0.07</td>
-      <td>-0.03</td>
-      <td>-0.77</td>
-      <td>-0.18</td>
-      <td>8.45</td>
-      <td>8.65</td>
-      <td>17.10</td>
-      <td>-0.01</td>
-      <td>-0.04</td>
-      <td>-0.43</td>
-      <td>False</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>2026-10-23</th>
-      <td>81.57</td>
-      <td>1.48</td>
-      <td>-0.02</td>
+      <th>2026-11-27</th>
+      <td>69.41</td>
+      <td>1.49</td>
+      <td>0.05</td>
       <td>-0.00</td>
-      <td>-0.08</td>
+      <td>-0.22</td>
       <td>-0.03</td>
       <td>-0.77</td>
       <td>-0.18</td>
-      <td>8.31</td>
-      <td>8.63</td>
-      <td>16.94</td>
-      <td>-0.01</td>
-      <td>-0.05</td>
-      <td>-0.43</td>
-      <td>False</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>2026-10-26</th>
-      <td>83.27</td>
-      <td>1.48</td>
+      <td>7.07</td>
+      <td>8.69</td>
+      <td>15.76</td>
       <td>0.02</td>
-      <td>0.00</td>
-      <td>-0.07</td>
-      <td>-0.03</td>
-      <td>-0.77</td>
-      <td>-0.18</td>
-      <td>8.48</td>
-      <td>8.64</td>
-      <td>17.12</td>
-      <td>0.01</td>
-      <td>-0.04</td>
+      <td>-0.12</td>
       <td>-0.43</td>
       <td>False</td>
       <td>0.00</td>
     </tr>
     <tr>
-      <th>2026-10-27</th>
-      <td>84.69</td>
-      <td>1.48</td>
-      <td>0.02</td>
-      <td>0.00</td>
-      <td>-0.05</td>
-      <td>-0.03</td>
-      <td>-0.77</td>
-      <td>-0.18</td>
-      <td>8.62</td>
-      <td>8.65</td>
-      <td>17.27</td>
-      <td>0.01</td>
-      <td>-0.03</td>
-      <td>-0.43</td>
-      <td>False</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>2026-10-28</th>
-      <td>85.59</td>
-      <td>1.48</td>
+      <th>2026-11-30</th>
+      <td>70.37</td>
+      <td>1.49</td>
       <td>0.01</td>
       <td>-0.00</td>
-      <td>-0.04</td>
+      <td>-0.21</td>
       <td>-0.03</td>
       <td>-0.77</td>
       <td>-0.18</td>
-      <td>8.72</td>
-      <td>8.63</td>
-      <td>17.34</td>
+      <td>7.92</td>
+      <td>7.92</td>
+      <td>15.85</td>
+      <td>0.01</td>
+      <td>-0.11</td>
+      <td>-0.43</td>
+      <td>True</td>
       <td>0.00</td>
-      <td>-0.03</td>
+    </tr>
+    <tr>
+      <th>2026-12-01</th>
+      <td>72.38</td>
+      <td>1.47</td>
+      <td>0.03</td>
+      <td>-0.01</td>
+      <td>-0.19</td>
+      <td>-0.04</td>
+      <td>-0.77</td>
+      <td>-0.18</td>
+      <td>8.15</td>
+      <td>7.84</td>
+      <td>16.00</td>
+      <td>0.01</td>
+      <td>-0.10</td>
+      <td>-0.43</td>
+      <td>False</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>2026-12-02</th>
+      <td>72.29</td>
+      <td>1.47</td>
+      <td>-0.00</td>
+      <td>-0.00</td>
+      <td>-0.19</td>
+      <td>-0.04</td>
+      <td>-0.77</td>
+      <td>-0.18</td>
+      <td>8.14</td>
+      <td>7.84</td>
+      <td>15.98</td>
+      <td>-0.00</td>
+      <td>-0.10</td>
+      <td>-0.43</td>
+      <td>False</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>2026-12-03</th>
+      <td>72.31</td>
+      <td>1.47</td>
+      <td>0.00</td>
+      <td>0.00</td>
+      <td>-0.19</td>
+      <td>-0.04</td>
+      <td>-0.77</td>
+      <td>-0.18</td>
+      <td>8.14</td>
+      <td>7.84</td>
+      <td>15.99</td>
+      <td>0.00</td>
+      <td>-0.10</td>
       <td>-0.43</td>
       <td>False</td>
       <td>0.00</td>
     </tr>
   </tbody>
 </table>
-<p>4204 rows × 16 columns</p>
+<p>4229 rows × 16 columns</p>
 </div>
 
 
@@ -7925,13 +8198,13 @@ Table E28: Strategy Summary Statistics
     </tr>
     <tr>
       <th>TQQQ/TMF Full Strategy</th>
-      <td>4203</td>
+      <td>4228</td>
       <td>2010-02-12</td>
-      <td>2026-10-28</td>
-      <td>0.27</td>
-      <td>0.33</td>
-      <td>0.81</td>
-      <td>0.24</td>
+      <td>2026-12-03</td>
+      <td>0.26</td>
+      <td>0.34</td>
+      <td>0.78</td>
+      <td>0.23</td>
       <td>0.17</td>
       <td>2022-11-10</td>
       <td>-0.16</td>
@@ -7941,17 +8214,17 @@ Table E28: Strategy Summary Statistics
       <td>2022-11-09</td>
       <td>NaT</td>
       <td>NaN</td>
-      <td>0.31</td>
+      <td>0.29</td>
     </tr>
     <tr>
       <th>TQQQ/TMF Full BS</th>
-      <td>4203</td>
+      <td>4228</td>
       <td>2010-02-12</td>
-      <td>2026-10-28</td>
-      <td>0.26</td>
+      <td>2026-12-03</td>
+      <td>0.25</td>
       <td>0.32</td>
-      <td>0.81</td>
-      <td>0.23</td>
+      <td>0.78</td>
+      <td>0.22</td>
       <td>0.17</td>
       <td>2022-11-10</td>
       <td>-0.12</td>
@@ -7961,17 +8234,17 @@ Table E28: Strategy Summary Statistics
       <td>2022-11-09</td>
       <td>NaT</td>
       <td>NaN</td>
-      <td>0.30</td>
+      <td>0.29</td>
     </tr>
     <tr>
       <th>UPRO/AGG Full Strategy</th>
-      <td>4203</td>
+      <td>4228</td>
       <td>2010-02-12</td>
-      <td>2026-10-28</td>
-      <td>0.20</td>
-      <td>0.24</td>
-      <td>0.83</td>
+      <td>2026-12-03</td>
       <td>0.19</td>
+      <td>0.24</td>
+      <td>0.80</td>
+      <td>0.18</td>
       <td>0.12</td>
       <td>2025-04-09</td>
       <td>-0.13</td>
@@ -7981,7 +8254,7 @@ Table E28: Strategy Summary Statistics
       <td>2022-10-14</td>
       <td>2024-06-12</td>
       <td>607.00</td>
-      <td>0.43</td>
+      <td>0.41</td>
     </tr>
   </tbody>
 </table>
@@ -8102,6 +8375,23 @@ yf_pull_data(
 )
 ```
 
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:568: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      quotes.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:585: Pandas4Warning: The inplace keyword in DataFrame.set_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.set_index("date", inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/utils.py:587: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      dividends.sort_index(inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:220: Pandas4Warning: The inplace keyword in DataFrame.rename is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.rename(columns=ctx.isins, inplace=True)
+    /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/.venv/lib/python3.14/site-packages/yfinance/multi.py:224: Pandas4Warning: The inplace keyword in DataFrame.sort_index is deprecated and will be removed in a future version (PDEP-8).
+    See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+      data.sort_index(level=0, axis=1, inplace=True)
+
+
 
 
 
@@ -8143,7 +8433,7 @@ yf_pull_data(
   <tbody>
     <tr>
       <th>1986-12-11</th>
-      <td>1.38</td>
+      <td>1.37</td>
       <td>10.00</td>
       <td>10.00</td>
       <td>10.00</td>
@@ -8152,7 +8442,7 @@ yf_pull_data(
     </tr>
     <tr>
       <th>1986-12-12</th>
-      <td>1.38</td>
+      <td>1.37</td>
       <td>10.00</td>
       <td>10.00</td>
       <td>10.00</td>
@@ -8170,7 +8460,7 @@ yf_pull_data(
     </tr>
     <tr>
       <th>1986-12-16</th>
-      <td>1.38</td>
+      <td>1.37</td>
       <td>10.00</td>
       <td>10.00</td>
       <td>10.00</td>
@@ -8179,7 +8469,7 @@ yf_pull_data(
     </tr>
     <tr>
       <th>1986-12-17</th>
-      <td>1.38</td>
+      <td>1.37</td>
       <td>10.00</td>
       <td>10.00</td>
       <td>10.00</td>
@@ -8196,16 +8486,16 @@ yf_pull_data(
       <td>...</td>
     </tr>
     <tr>
-      <th>2026-10-21</th>
-      <td>9.30</td>
-      <td>9.30</td>
-      <td>9.30</td>
-      <td>9.30</td>
-      <td>9.30</td>
+      <th>2026-11-25</th>
+      <td>9.41</td>
+      <td>9.41</td>
+      <td>9.41</td>
+      <td>9.41</td>
+      <td>9.41</td>
       <td>0</td>
     </tr>
     <tr>
-      <th>2026-10-22</th>
+      <th>2026-11-27</th>
       <td>9.38</td>
       <td>9.38</td>
       <td>9.38</td>
@@ -8214,35 +8504,35 @@ yf_pull_data(
       <td>0</td>
     </tr>
     <tr>
-      <th>2026-10-23</th>
-      <td>9.36</td>
-      <td>9.36</td>
-      <td>9.36</td>
-      <td>9.36</td>
-      <td>9.36</td>
+      <th>2026-11-30</th>
+      <td>9.38</td>
+      <td>9.38</td>
+      <td>9.38</td>
+      <td>9.38</td>
+      <td>9.38</td>
       <td>0</td>
     </tr>
     <tr>
-      <th>2026-10-26</th>
-      <td>9.37</td>
-      <td>9.37</td>
-      <td>9.37</td>
-      <td>9.37</td>
-      <td>9.37</td>
+      <th>2026-12-01</th>
+      <td>9.31</td>
+      <td>9.31</td>
+      <td>9.31</td>
+      <td>9.31</td>
+      <td>9.31</td>
       <td>0</td>
     </tr>
     <tr>
-      <th>2026-10-27</th>
-      <td>9.37</td>
-      <td>9.37</td>
-      <td>9.37</td>
-      <td>9.37</td>
-      <td>9.37</td>
+      <th>2026-12-02</th>
+      <td>9.31</td>
+      <td>9.31</td>
+      <td>9.31</td>
+      <td>9.31</td>
+      <td>9.31</td>
       <td>0</td>
     </tr>
   </tbody>
 </table>
-<p>10045 rows × 6 columns</p>
+<p>10070 rows × 6 columns</p>
 </div>
 
 
@@ -8256,7 +8546,7 @@ data = load_data(
     ticker="VBMFX",
     source="Yahoo_Finance",
     asset_class="Mutual_Funds",
-    timeframe="Daily",
+    timeframe="day",
     file_format="pickle",
 )
 
@@ -8315,19 +8605,19 @@ Table E29: Regression of UPRO Daily Returns on SPY Daily Returns
   <th>Model:</th>                   <td>OLS</td>       <th>  Adj. R-squared:    </th>  <td>   0.997</td> 
 </tr>
 <tr>
-  <th>Method:</th>             <td>Least Squares</td>  <th>  F-statistic:       </th>  <td>1.259e+06</td>
+  <th>Method:</th>             <td>Least Squares</td>  <th>  F-statistic:       </th>  <td>1.280e+06</td>
 </tr>
 <tr>
-  <th>Date:</th>             <td>Thu, 29 Oct 2026</td> <th>  Prob (F-statistic):</th>   <td>  0.00</td>  
+  <th>Date:</th>             <td>Fri, 04 Dec 2026</td> <th>  Prob (F-statistic):</th>   <td>  0.00</td>  
 </tr>
 <tr>
-  <th>Time:</th>                 <td>10:23:22</td>     <th>  Log-Likelihood:    </th>  <td>  21177.</td> 
+  <th>Time:</th>                 <td>09:34:45</td>     <th>  Log-Likelihood:    </th>  <td>  21300.</td> 
 </tr>
 <tr>
-  <th>No. Observations:</th>      <td>  4362</td>      <th>  AIC:               </th> <td>-4.235e+04</td>
+  <th>No. Observations:</th>      <td>  4387</td>      <th>  AIC:               </th> <td>-4.260e+04</td>
 </tr>
 <tr>
-  <th>Df Residuals:</th>          <td>  4360</td>      <th>  BIC:               </th> <td>-4.234e+04</td>
+  <th>Df Residuals:</th>          <td>  4385</td>      <th>  BIC:               </th> <td>-4.258e+04</td>
 </tr>
 <tr>
   <th>Df Model:</th>              <td>     1</td>      <th>                     </th>      <td> </td>    
@@ -8341,24 +8631,24 @@ Table E29: Regression of UPRO Daily Returns on SPY Daily Returns
        <td></td>         <th>coef</th>     <th>std err</th>      <th>t</th>      <th>P>|t|</th>  <th>[0.025</th>    <th>0.975]</th>  
 </tr>
 <tr>
-  <th>const</th>      <td>   -0.0002</td> <td> 2.86e-05</td> <td>   -6.763</td> <td> 0.000</td> <td>   -0.000</td> <td>   -0.000</td>
+  <th>const</th>      <td>   -0.0002</td> <td> 2.85e-05</td> <td>   -6.842</td> <td> 0.000</td> <td>   -0.000</td> <td>   -0.000</td>
 </tr>
 <tr>
-  <th>SPY_Return</th> <td>    2.9894</td> <td>    0.003</td> <td> 1121.954</td> <td> 0.000</td> <td>    2.984</td> <td>    2.995</td>
+  <th>SPY_Return</th> <td>    2.9888</td> <td>    0.003</td> <td> 1131.236</td> <td> 0.000</td> <td>    2.984</td> <td>    2.994</td>
 </tr>
 </table>
 <table class="simpletable">
 <tr>
-  <th>Omnibus:</th>       <td>2148.969</td> <th>  Durbin-Watson:     </th>  <td>   2.969</td>  
+  <th>Omnibus:</th>       <td>2153.239</td> <th>  Durbin-Watson:     </th>  <td>   2.970</td>  
 </tr>
 <tr>
-  <th>Prob(Omnibus):</th>  <td> 0.000</td>  <th>  Jarque-Bera (JB):  </th> <td>3419824.543</td>
+  <th>Prob(Omnibus):</th>  <td> 0.000</td>  <th>  Jarque-Bera (JB):  </th> <td>3402334.051</td>
 </tr>
 <tr>
-  <th>Skew:</th>           <td>-0.729</td>  <th>  Prob(JB):          </th>  <td>    0.00</td>  
+  <th>Skew:</th>           <td>-0.721</td>  <th>  Prob(JB):          </th>  <td>    0.00</td>  
 </tr>
 <tr>
-  <th>Kurtosis:</th>       <td>140.164</td> <th>  Cond. No.          </th>  <td>    93.3</td>  
+  <th>Kurtosis:</th>       <td>139.423</td> <th>  Cond. No.          </th>  <td>    92.8</td>  
 </tr>
 </table><br/><br/>Notes:<br/>[1] Standard Errors assume that the covariance matrix of the errors is correctly specified.
 
@@ -8412,15 +8702,15 @@ Table E30: CAGR of Actual UPRO vs Returns Constructed From SPY
   <tbody>
     <tr>
       <th>Actual UPRO</th>
-      <td>0.33</td>
+      <td>0.31</td>
     </tr>
     <tr>
       <th>Beta x SPY</th>
-      <td>0.39</td>
+      <td>0.38</td>
     </tr>
     <tr>
       <th>Alpha + Beta x SPY</th>
-      <td>0.33</td>
+      <td>0.31</td>
     </tr>
   </tbody>
 </table>
@@ -8757,103 +9047,103 @@ Table E32: UPRO (Extrap)/VBMFX Rebalance Strategy Data
       <td>...</td>
     </tr>
     <tr>
-      <th>2026-10-21</th>
-      <td>190.43</td>
-      <td>4.00</td>
-      <td>0.02</td>
-      <td>0.00</td>
-      <td>-0.03</td>
-      <td>-0.05</td>
-      <td>-0.98</td>
-      <td>-0.19</td>
-      <td>33.18</td>
-      <td>32.19</td>
-      <td>65.37</td>
-      <td>0.01</td>
-      <td>-0.03</td>
-      <td>-0.72</td>
-      <td>False</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>2026-10-22</th>
-      <td>183.57</td>
-      <td>4.03</td>
-      <td>-0.04</td>
-      <td>0.01</td>
-      <td>-0.07</td>
-      <td>-0.04</td>
-      <td>-0.98</td>
-      <td>-0.19</td>
-      <td>31.98</td>
-      <td>32.47</td>
-      <td>64.45</td>
+      <th>2026-11-25</th>
+      <td>145.39</td>
+      <td>4.06</td>
       <td>-0.01</td>
-      <td>-0.04</td>
-      <td>-0.72</td>
-      <td>False</td>
       <td>0.00</td>
-    </tr>
-    <tr>
-      <th>2026-10-23</th>
-      <td>180.45</td>
-      <td>4.02</td>
-      <td>-0.02</td>
+      <td>-0.26</td>
+      <td>-0.04</td>
+      <td>-0.98</td>
+      <td>-0.19</td>
+      <td>26.16</td>
+      <td>31.66</td>
+      <td>57.82</td>
       <td>-0.00</td>
-      <td>-0.08</td>
-      <td>-0.05</td>
+      <td>-0.14</td>
+      <td>-0.72</td>
+      <td>False</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>2026-11-27</th>
+      <td>152.58</td>
+      <td>4.04</td>
+      <td>0.05</td>
+      <td>-0.00</td>
+      <td>-0.22</td>
+      <td>-0.04</td>
       <td>-0.98</td>
       <td>-0.19</td>
-      <td>31.44</td>
-      <td>32.40</td>
-      <td>63.84</td>
+      <td>27.45</td>
+      <td>31.56</td>
+      <td>59.01</td>
+      <td>0.02</td>
+      <td>-0.12</td>
+      <td>-0.72</td>
+      <td>False</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>2026-11-30</th>
+      <td>154.68</td>
+      <td>4.04</td>
+      <td>0.01</td>
+      <td>0.00</td>
+      <td>-0.21</td>
+      <td>-0.04</td>
+      <td>-0.98</td>
+      <td>-0.19</td>
+      <td>27.83</td>
+      <td>31.56</td>
+      <td>59.39</td>
+      <td>0.01</td>
+      <td>-0.11</td>
+      <td>-0.72</td>
+      <td>False</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>2026-12-01</th>
+      <td>159.11</td>
+      <td>4.01</td>
+      <td>0.03</td>
       <td>-0.01</td>
+      <td>-0.19</td>
       <td>-0.05</td>
+      <td>-0.98</td>
+      <td>-0.19</td>
+      <td>28.63</td>
+      <td>31.32</td>
+      <td>59.95</td>
+      <td>0.01</td>
+      <td>-0.10</td>
       <td>-0.72</td>
       <td>False</td>
       <td>0.00</td>
     </tr>
     <tr>
-      <th>2026-10-26</th>
-      <td>184.22</td>
-      <td>4.03</td>
-      <td>0.02</td>
+      <th>2026-12-02</th>
+      <td>158.90</td>
+      <td>4.01</td>
+      <td>-0.00</td>
       <td>0.00</td>
-      <td>-0.07</td>
-      <td>-0.04</td>
-      <td>-0.98</td>
       <td>-0.19</td>
-      <td>32.09</td>
-      <td>32.44</td>
-      <td>64.53</td>
-      <td>0.01</td>
-      <td>-0.04</td>
-      <td>-0.72</td>
-      <td>False</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>2026-10-27</th>
-      <td>187.35</td>
-      <td>4.03</td>
-      <td>0.02</td>
-      <td>0.00</td>
       <td>-0.05</td>
-      <td>-0.04</td>
       <td>-0.98</td>
       <td>-0.19</td>
-      <td>32.64</td>
-      <td>32.44</td>
-      <td>65.07</td>
-      <td>0.01</td>
-      <td>-0.03</td>
+      <td>28.59</td>
+      <td>31.32</td>
+      <td>59.91</td>
+      <td>-0.00</td>
+      <td>-0.11</td>
       <td>-0.72</td>
       <td>False</td>
       <td>0.00</td>
     </tr>
   </tbody>
 </table>
-<p>8494 rows × 16 columns</p>
+<p>8519 rows × 16 columns</p>
 </div>
 
 
@@ -9033,103 +9323,103 @@ Table E33: SPY/VBMFX Rebalance Strategy Data
       <td>...</td>
     </tr>
     <tr>
-      <th>2026-10-21</th>
-      <td>32.14</td>
-      <td>4.00</td>
+      <th>2026-11-25</th>
+      <td>29.80</td>
+      <td>4.06</td>
+      <td>-0.00</td>
+      <td>0.00</td>
+      <td>-0.08</td>
+      <td>-0.04</td>
+      <td>-0.55</td>
+      <td>-0.19</td>
+      <td>5.79</td>
+      <td>6.11</td>
+      <td>11.89</td>
+      <td>0.00</td>
+      <td>-0.04</td>
+      <td>-0.30</td>
+      <td>False</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>2026-11-27</th>
+      <td>30.28</td>
+      <td>4.04</td>
+      <td>0.02</td>
+      <td>-0.00</td>
+      <td>-0.07</td>
+      <td>-0.04</td>
+      <td>-0.55</td>
+      <td>-0.19</td>
+      <td>5.88</td>
+      <td>6.09</td>
+      <td>11.97</td>
+      <td>0.01</td>
+      <td>-0.03</td>
+      <td>-0.30</td>
+      <td>False</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>2026-11-30</th>
+      <td>30.47</td>
+      <td>4.04</td>
       <td>0.01</td>
       <td>0.00</td>
+      <td>-0.06</td>
+      <td>-0.04</td>
+      <td>-0.55</td>
+      <td>-0.19</td>
+      <td>5.92</td>
+      <td>6.09</td>
+      <td>12.00</td>
+      <td>0.00</td>
+      <td>-0.03</td>
+      <td>-0.30</td>
+      <td>False</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>2026-12-01</th>
+      <td>30.73</td>
+      <td>4.01</td>
+      <td>0.01</td>
       <td>-0.01</td>
+      <td>-0.05</td>
       <td>-0.05</td>
       <td>-0.55</td>
       <td>-0.19</td>
-      <td>6.21</td>
+      <td>5.97</td>
       <td>6.04</td>
-      <td>12.25</td>
+      <td>12.01</td>
       <td>0.00</td>
-      <td>-0.01</td>
+      <td>-0.03</td>
       <td>-0.30</td>
       <td>False</td>
       <td>0.00</td>
     </tr>
     <tr>
-      <th>2026-10-22</th>
-      <td>31.76</td>
-      <td>4.03</td>
-      <td>-0.01</td>
-      <td>0.01</td>
-      <td>-0.02</td>
-      <td>-0.04</td>
-      <td>-0.55</td>
-      <td>-0.19</td>
-      <td>6.14</td>
-      <td>6.10</td>
-      <td>12.23</td>
+      <th>2026-12-02</th>
+      <td>30.72</td>
+      <td>4.01</td>
       <td>-0.00</td>
-      <td>-0.01</td>
-      <td>-0.30</td>
-      <td>False</td>
       <td>0.00</td>
-    </tr>
-    <tr>
-      <th>2026-10-23</th>
-      <td>31.59</td>
-      <td>4.02</td>
-      <td>-0.01</td>
-      <td>-0.00</td>
-      <td>-0.02</td>
+      <td>-0.05</td>
       <td>-0.05</td>
       <td>-0.55</td>
       <td>-0.19</td>
-      <td>6.10</td>
-      <td>6.08</td>
-      <td>12.19</td>
+      <td>5.96</td>
+      <td>6.04</td>
+      <td>12.01</td>
       <td>-0.00</td>
-      <td>-0.02</td>
-      <td>-0.30</td>
-      <td>False</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>2026-10-26</th>
-      <td>31.82</td>
-      <td>4.03</td>
-      <td>0.01</td>
-      <td>0.00</td>
-      <td>-0.02</td>
-      <td>-0.04</td>
-      <td>-0.55</td>
-      <td>-0.19</td>
-      <td>6.15</td>
-      <td>6.09</td>
-      <td>12.24</td>
-      <td>0.00</td>
-      <td>-0.01</td>
-      <td>-0.30</td>
-      <td>False</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>2026-10-27</th>
-      <td>32.00</td>
-      <td>4.03</td>
-      <td>0.01</td>
-      <td>0.00</td>
-      <td>-0.01</td>
-      <td>-0.04</td>
-      <td>-0.55</td>
-      <td>-0.19</td>
-      <td>6.18</td>
-      <td>6.09</td>
-      <td>12.27</td>
-      <td>0.00</td>
-      <td>-0.01</td>
+      <td>-0.03</td>
       <td>-0.30</td>
       <td>False</td>
       <td>0.00</td>
     </tr>
   </tbody>
 </table>
-<p>8494 rows × 16 columns</p>
+<p>8519 rows × 16 columns</p>
 </div>
 
 
@@ -9324,13 +9614,13 @@ Table E34: Strategy Summary Statistics
     </tr>
     <tr>
       <th>TQQQ/TMF Full Strategy</th>
-      <td>4203</td>
+      <td>4228</td>
       <td>2010-02-12</td>
-      <td>2026-10-28</td>
-      <td>0.27</td>
-      <td>0.33</td>
-      <td>0.81</td>
-      <td>0.24</td>
+      <td>2026-12-03</td>
+      <td>0.26</td>
+      <td>0.34</td>
+      <td>0.78</td>
+      <td>0.23</td>
       <td>0.17</td>
       <td>2022-11-10</td>
       <td>-0.16</td>
@@ -9340,17 +9630,17 @@ Table E34: Strategy Summary Statistics
       <td>2022-11-09</td>
       <td>NaT</td>
       <td>NaN</td>
-      <td>0.31</td>
+      <td>0.29</td>
     </tr>
     <tr>
       <th>TQQQ/TMF Full BS</th>
-      <td>4203</td>
+      <td>4228</td>
       <td>2010-02-12</td>
-      <td>2026-10-28</td>
-      <td>0.26</td>
+      <td>2026-12-03</td>
+      <td>0.25</td>
       <td>0.32</td>
-      <td>0.81</td>
-      <td>0.23</td>
+      <td>0.78</td>
+      <td>0.22</td>
       <td>0.17</td>
       <td>2022-11-10</td>
       <td>-0.12</td>
@@ -9360,17 +9650,17 @@ Table E34: Strategy Summary Statistics
       <td>2022-11-09</td>
       <td>NaT</td>
       <td>NaN</td>
-      <td>0.30</td>
+      <td>0.29</td>
     </tr>
     <tr>
       <th>UPRO/AGG Full Strategy</th>
-      <td>4203</td>
+      <td>4228</td>
       <td>2010-02-12</td>
-      <td>2026-10-28</td>
-      <td>0.20</td>
-      <td>0.24</td>
-      <td>0.83</td>
+      <td>2026-12-03</td>
       <td>0.19</td>
+      <td>0.24</td>
+      <td>0.80</td>
+      <td>0.18</td>
       <td>0.12</td>
       <td>2025-04-09</td>
       <td>-0.13</td>
@@ -9380,16 +9670,16 @@ Table E34: Strategy Summary Statistics
       <td>2022-10-14</td>
       <td>2024-06-12</td>
       <td>607.00</td>
-      <td>0.43</td>
+      <td>0.41</td>
     </tr>
     <tr>
       <th>UPRO (Extrap)/VBMFX Full Strategy</th>
-      <td>8493</td>
+      <td>8518</td>
       <td>1993-02-01</td>
-      <td>2026-10-27</td>
-      <td>0.16</td>
+      <td>2026-12-02</td>
+      <td>0.15</td>
       <td>0.26</td>
-      <td>0.61</td>
+      <td>0.60</td>
       <td>0.13</td>
       <td>0.11</td>
       <td>2009-03-23</td>
@@ -9404,13 +9694,13 @@ Table E34: Strategy Summary Statistics
     </tr>
     <tr>
       <th>UPRO (Extrap)</th>
-      <td>8493</td>
+      <td>8518</td>
       <td>1993-02-01</td>
-      <td>2026-10-27</td>
+      <td>2026-12-02</td>
       <td>0.31</td>
       <td>0.55</td>
-      <td>0.56</td>
-      <td>0.17</td>
+      <td>0.55</td>
+      <td>0.16</td>
       <td>0.43</td>
       <td>2008-10-13</td>
       <td>-0.35</td>
@@ -9424,12 +9714,12 @@ Table E34: Strategy Summary Statistics
     </tr>
     <tr>
       <th>SPY/VBMFX Full Strategy</th>
-      <td>8493</td>
+      <td>8518</td>
       <td>1993-02-01</td>
-      <td>2026-10-27</td>
+      <td>2026-12-02</td>
       <td>0.08</td>
       <td>0.09</td>
-      <td>0.86</td>
+      <td>0.85</td>
       <td>0.08</td>
       <td>0.06</td>
       <td>2008-10-13</td>
@@ -9444,12 +9734,12 @@ Table E34: Strategy Summary Statistics
     </tr>
     <tr>
       <th>SPY</th>
-      <td>8493</td>
+      <td>8518</td>
       <td>1993-02-01</td>
-      <td>2026-10-27</td>
+      <td>2026-12-02</td>
       <td>0.12</td>
       <td>0.19</td>
-      <td>0.65</td>
+      <td>0.64</td>
       <td>0.11</td>
       <td>0.15</td>
       <td>2008-10-13</td>
@@ -9460,7 +9750,7 @@ Table E34: Strategy Summary Statistics
       <td>2009-03-09</td>
       <td>2012-08-16</td>
       <td>1256.00</td>
-      <td>0.20</td>
+      <td>0.19</td>
     </tr>
   </tbody>
 </table>
