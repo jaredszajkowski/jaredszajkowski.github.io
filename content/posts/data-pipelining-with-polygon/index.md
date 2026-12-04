@@ -17,6 +17,8 @@ topics: [
 
 ## Post Updates
 
+Update 11/23/2026: Renamed `polygon_resample_period_end` to `resample_period_end`, since it now resamples Yahoo Finance data as well as Polygon data. The month-end and quarter-end output directories are now lowercase, `month_end` and `quarter_end`.
+
 Update 11/6/2026: Merged `polygon_fetch_full_history` and `polygon_pull_data` into a single module, `polygon_pull_equity_data`, and renamed `polygon_pull_data` to `polygon_pull_equity_data`. The pull now also fetches Massive's dividend adjustment factors and applies them to the split-adjusted prices, adding `adj_open`, `adj_high`, `adj_low`, `adj_close`, and `adj_vwap` columns. That was the one item under Future Investigation, so that section is gone, and a new section below covers the dividend adjustment. Also folded `polygon_month_end` and `polygon_quarter_end` into the same module as a single function, `polygon_resample_period_end`, which takes a `period` argument of either `month` or `quarter`. Switched the examples from AMZN to AAPL, since AMZN doesn't pay a dividend and AAPL shows the adjustment at work.
 
 Update 8/6/2026: Brought the post back in line with the current source. Polygon.io has rebranded to Massive and the Python client is now imported as `massive`, `polygon_pull_data` gained a `parquet_export` parameter and returns the resulting DataFrame, and `polygon_fetch_full_history` renamed its `full_history_df` parameter to `existing_history_df`. Replaced the reproduced docstrings with prose descriptions, added the free tier constraints that shape the design, and documented the on-disk layout the data lands in.
@@ -63,7 +65,7 @@ DATA_DIR = config("DATA_DIR")  # keep only the directories this post uses
 Here are the modules needed for this project:
 
 * [polygon_pull_equity_data](/posts/reusable-extensible-python-functions-financial-data-analysis/#polygon_pull_equity_data): Read existing data file, download price data from Polygon, apply dividend adjustment factors, and export data. The module also holds the helpers `polygon_fetch_full_history`, `polygon_fetch_dividend_factors`, and `apply_dividend_adjustment`.
-* [polygon_resample_period_end](/posts/reusable-extensible-python-functions-financial-data-analysis/#polygon_resample_period_end): Resample the daily data on disk to month-end or quarter-end closes.
+* [resample_period_end](/posts/reusable-extensible-python-functions-financial-data-analysis/#resample_period_end): Resample the daily data on disk to month-end or quarter-end closes.
 
 
 ```python
@@ -71,7 +73,7 @@ from polygon_pull_equity_data import (
     polygon_fetch_full_history,
     polygon_pull_equity_data,
 )
-from polygon_resample_period_end import polygon_resample_period_end
+from resample_period_end import resample_period_end
 ```
 
 One naming note before the code: Polygon.io has rebranded to Massive, and the official Python client followed. The package is now [`massive`](https://pypi.org/project/massive/) rather than `polygon-api-client`, so the import below reads `from massive import RESTClient`. The API surface is otherwise unchanged, and I've kept "Polygon" in the function names and directory layout since that's what the existing data is filed under.
@@ -283,8 +285,8 @@ time.sleep(12)  # Sleep for 12 seconds to avoid hitting rate limits
 ```
 
     File found...updating the AAPL day data.
-    Last date in existing data: 2026-11-11 05:00:00
-    Number of rows in existing data: 1257
+    Last date in existing data: 2026-11-20 05:00:00
+    Number of rows in existing data: 1264
     Forcing check of existing data...
 
 
@@ -393,29 +395,29 @@ time.sleep(12)  # Sleep for 12 seconds to avoid hitting rate limits
   </thead>
   <tbody>
     <tr>
-      <th>1256</th>
-      <td>2026-11-11 05:00:00</td>
-      <td>349.545</td>
-      <td>355.91</td>
-      <td>349.325</td>
-      <td>355.63</td>
-      <td>3.445348e+07</td>
-      <td>354.3937</td>
-      <td>684164</td>
+      <th>1264</th>
+      <td>2026-11-23 05:00:00</td>
+      <td>347.87</td>
+      <td>352.6</td>
+      <td>345.442189</td>
+      <td>349.08</td>
+      <td>5.858870e+07</td>
+      <td>349.0752</td>
+      <td>855213</td>
       <td>None</td>
-      <td>349.279695</td>
-      <td>355.639864</td>
-      <td>349.059862</td>
-      <td>355.360077</td>
-      <td>354.124715</td>
+      <td>347.87</td>
+      <td>352.6</td>
+      <td>345.442189</td>
+      <td>349.08</td>
+      <td>349.0752</td>
     </tr>
   </tbody>
 </table>
 </div>
 
 
-    Number of rows after data update: 1257
-    Number of rows added during update: 0
+    Number of rows after data update: 1265
+    Number of rows added during update: 1
     Polygon data complete for AAPL day data.
     --------------------
 
@@ -602,13 +604,6 @@ display(df.loc[ratio.ne(ratio.shift(-1)), ["Date", "close", "adj_close"]].assign
   </thead>
   <tbody>
     <tr>
-      <th>814</th>
-      <td>2025-02-07 05:00:00</td>
-      <td>227.63</td>
-      <td>225.818293</td>
-      <td>0.992041</td>
-    </tr>
-    <tr>
       <th>877</th>
       <td>2025-05-09 04:00:00</td>
       <td>198.53</td>
@@ -657,6 +652,13 @@ display(df.loc[ratio.ne(ratio.shift(-1)), ["Date", "close", "adj_close"]].assign
       <td>355.360077</td>
       <td>0.999241</td>
     </tr>
+    <tr>
+      <th>1264</th>
+      <td>2026-11-23 05:00:00</td>
+      <td>349.08</td>
+      <td>349.080000</td>
+      <td>1.000000</td>
+    </tr>
   </tbody>
 </table>
 </div>
@@ -669,18 +671,18 @@ Monthly and quarterly analysis doesn't need daily bars, so this function makes a
 The other arguments work the same as above, with `timespan` naming the record to read. The results go in their own directories alongside the daily data, so the two examples below write:
 
 ```text
-Data/Polygon/Equities/Month_End/AAPL_ME.pkl
-Data/Polygon/Equities/Month_End/AAPL_ME.xlsx
-Data/Polygon/Equities/Month_End/AAPL_ME.parquet
-Data/Polygon/Equities/Quarter_End/AAPL_QE.pkl
-Data/Polygon/Equities/Quarter_End/AAPL_QE.xlsx
-Data/Polygon/Equities/Quarter_End/AAPL_QE.parquet
+Data/Polygon/Equities/month_end/AAPL_ME.pkl
+Data/Polygon/Equities/month_end/AAPL_ME.xlsx
+Data/Polygon/Equities/month_end/AAPL_ME.parquet
+Data/Polygon/Equities/quarter_end/AAPL_QE.pkl
+Data/Polygon/Equities/quarter_end/AAPL_QE.xlsx
+Data/Polygon/Equities/quarter_end/AAPL_QE.parquet
 ```
 
 
 ```python
 # Example usage - month end
-df_month_end = polygon_resample_period_end(
+df_month_end = resample_period_end(
     base_directory=DATA_DIR,
     ticker="AAPL",
     source="Polygon",
@@ -694,7 +696,7 @@ df_month_end = polygon_resample_period_end(
 )
 
 # Example usage - quarter end
-df_quarter_end = polygon_resample_period_end(
+df_quarter_end = resample_period_end(
     base_directory=DATA_DIR,
     ticker="AAPL",
     source="Polygon",
@@ -772,8 +774,8 @@ display(df_month_end.tail())
     </tr>
     <tr>
       <th>2026-11-30</th>
-      <td>355.63</td>
-      <td>355.360077</td>
+      <td>349.08</td>
+      <td>349.080000</td>
     </tr>
   </tbody>
 </table>
@@ -838,8 +840,8 @@ display(df_quarter_end.tail())
     </tr>
     <tr>
       <th>2026-12-31</th>
-      <td>355.63</td>
-      <td>355.360077</td>
+      <td>349.08</td>
+      <td>349.080000</td>
     </tr>
   </tbody>
 </table>
