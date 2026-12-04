@@ -6,9 +6,9 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.19.6
+#       jupytext_version: 1.19.7
 #   kernelspec:
-#     display_name: general-venv-p313 (3.13.18)
+#     display_name: jaredszajkowski-github-io (3.14.10)
 #     language: python
 #     name: python3
 # ---
@@ -29,33 +29,22 @@
 # ## Python Imports
 
 # %%
-import os
-import sys
-import warnings
-
-from itertools import combinations, count
-from pathlib import Path
-
-# Data Handling
 import numpy as np
 import pandas as pd
+import sys
 
+from IPython.display import Markdown, display
+from itertools import count
+from pathlib import Path
 from scipy.stats import norm
 
-# Display
-from IPython.display import Markdown, display
-
-# Suppress warnings
-warnings.filterwarnings("ignore")
-
-# Add src/ to the path so settings.py and the helper modules can be imported
 src_directory = str(Path.cwd().parents[2] / "src")
 if src_directory not in sys.path:
     sys.path.append(src_directory)
 
 from settings import config
 
-DATA_DIR = config("DATA_DIR")  # keep only the directories this post uses
+DATA_DIR = config("DATA_DIR")
 
 # %% [markdown]
 # ## Python Functions
@@ -79,7 +68,9 @@ from calc_fed_cycle_asset_performance import calc_fed_cycle_asset_performance
 from load_data import load_data
 from pandas_set_decimal_places import pandas_set_decimal_places
 from plot_bar_returns_ffr_change import plot_bar_returns_ffr_change
-from plot_scatter_regression_ffr_vs_returns import plot_scatter_regression_ffr_vs_returns
+from plot_scatter_regression_ffr_vs_returns import (
+    plot_scatter_regression_ffr_vs_returns,
+)
 from plot_time_series import plot_time_series
 from run_regression import run_regression
 from summary_stats import summary_stats
@@ -125,7 +116,9 @@ fedfunds_target_new_upper = pull_fred_series("DFEDTARU")
 fedfunds_target_new_lower = pull_fred_series("DFEDTARL")
 
 # Merge the datasets together
-fedfunds_combined = pd.concat([fedfunds_target_old, fedfunds_target_new_upper, fedfunds_target_new_lower], axis=1)
+fedfunds_combined = pd.concat(
+    [fedfunds_target_old, fedfunds_target_new_upper, fedfunds_target_new_lower], axis=1
+)
 
 # Divide all values by 100 to get decimal rates
 for col in fedfunds_combined.columns:
@@ -141,7 +134,9 @@ display(fedfunds_combined.iloc[45:60])
 # Resample to month-end (as if we know the rate at the end of the month)
 fedfunds_monthly = fedfunds_combined.resample("ME").last()
 
-display(Markdown(f"Table {next(table_number)}: Fed Funds Target Rate Series, Month End"))
+display(
+    Markdown(f"Table {next(table_number)}: Fed Funds Target Rate Series, Month End")
+)
 display(fedfunds_monthly)
 
 # %% [markdown]
@@ -177,13 +172,17 @@ plot_time_series(
 pandas_set_decimal_places(4)
 
 # First drop the lower column and merge
-fedfunds_monthly["fed_funds"] = fedfunds_monthly["DFEDTAR"].combine_first(fedfunds_monthly["DFEDTARU"])
+fedfunds_monthly["fed_funds"] = fedfunds_monthly["DFEDTAR"].combine_first(
+    fedfunds_monthly["DFEDTARU"]
+)
 fedfunds_monthly = fedfunds_monthly.drop(columns=["DFEDTARL", "DFEDTARU", "DFEDTAR"])
 
 # Compute change in rate from either column
 fedfunds_monthly["fed_funds_change"] = fedfunds_monthly["fed_funds"].diff()
 
-display(Markdown(f"Table {next(table_number)}: Fed Funds Target Rate And Monthly Change"))
+display(
+    Markdown(f"Table {next(table_number)}: Fed Funds Target Rate And Monthly Change")
+)
 display(fedfunds_monthly)
 
 # %% [markdown]
@@ -238,7 +237,9 @@ fedfunds_cycles = fedfunds_cycles.reset_index()
 fedfunds_cycles = fedfunds_cycles.drop(columns=["fed_funds_change"])
 
 # Rename the date column to "Start Date", and the "fed_funds" column to "Fed Funds Start"
-fedfunds_cycles = fedfunds_cycles.rename(columns={"DATE": "start_date", "fed_funds": "fed_funds_start"})
+fedfunds_cycles = fedfunds_cycles.rename(
+    columns={"DATE": "start_date", "fed_funds": "fed_funds_start"}
+)
 
 # Copy the "Start Date" column to a new column called "End Date" and shift it up by one row
 fedfunds_cycles["end_date"] = fedfunds_cycles["start_date"].shift(-1)
@@ -247,13 +248,20 @@ fedfunds_cycles["end_date"] = fedfunds_cycles["start_date"].shift(-1)
 fedfunds_cycles["fed_funds_end"] = fedfunds_cycles["fed_funds_start"].shift(-1)
 
 # Calculate the change in Fed Funds rate for each cycle
-fedfunds_cycles["fed_funds_change"] = fedfunds_cycles["fed_funds_end"] - fedfunds_cycles["fed_funds_start"]
+fedfunds_cycles["fed_funds_change"] = (
+    fedfunds_cycles["fed_funds_end"] - fedfunds_cycles["fed_funds_start"]
+)
 
 # Based on "Fed Funds Change" column, determine if the rate is increasing, decreasing, or unchanged
 fedfunds_cycles["cycle"] = fedfunds_cycles["fed_funds_change"].apply(
-    lambda x: "Tightening" if x > 0 else ("Easing" if x < 0 else "Neutral"))
+    lambda x: "Tightening" if x > 0 else ("Easing" if x < 0 else "Neutral")
+)
 
-display(Markdown(f"Table {next(table_number)}: Monthly Fed Funds Rate Changes And Cycle Labels"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: Monthly Fed Funds Rate Changes And Cycle Labels"
+    )
+)
 display(fedfunds_cycles)
 
 # %% [markdown]
@@ -263,22 +271,28 @@ display(fedfunds_cycles)
 fedfunds_grouped_cycles = fedfunds_cycles.copy()
 
 # Create a group key that increments whenever the Cycle value changes
-fedfunds_grouped_cycles['group'] = (fedfunds_grouped_cycles['cycle'] != fedfunds_grouped_cycles['cycle'].shift(1)).cumsum()
+fedfunds_grouped_cycles["group"] = (
+    fedfunds_grouped_cycles["cycle"] != fedfunds_grouped_cycles["cycle"].shift(1)
+).cumsum()
 
 # Group by both the group key and Cycle label
 cycle_ranges = (
-    fedfunds_grouped_cycles.groupby(['group', 'cycle'], sort=False)
+    fedfunds_grouped_cycles.groupby(["group", "cycle"], sort=False)
     .agg(
-        start_date=('start_date', 'first'),
-        end_date=('end_date', 'last'),
-        fed_funds_start=('fed_funds_start', 'first'),
-        fed_funds_end=('fed_funds_end', 'last')
+        start_date=("start_date", "first"),
+        end_date=("end_date", "last"),
+        fed_funds_start=("fed_funds_start", "first"),
+        fed_funds_end=("fed_funds_end", "last"),
     )
     .reset_index(drop=False)
-    .drop(columns='group')
+    .drop(columns="group")
 )
 
-display(Markdown(f"Table {next(table_number)}: Fed Policy Cycles, Before Forward Filling Neutral Months"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: Fed Policy Cycles, Before Forward Filling Neutral Months"
+    )
+)
 display(cycle_ranges)
 
 # %% [markdown]
@@ -293,41 +307,52 @@ NEUTRAL_FILL_LIMIT = 6
 fedfunds_grouped_cycles = fedfunds_cycles.copy()
 
 # Forward fill cycle labels preceding "Neutral" cycles
-fedfunds_grouped_cycles['cycle_filled'] = fedfunds_grouped_cycles['cycle'].replace('Neutral', pd.NA).ffill(limit=NEUTRAL_FILL_LIMIT)
+fedfunds_grouped_cycles["cycle_filled"] = (
+    fedfunds_grouped_cycles["cycle"]
+    .replace("Neutral", pd.NA)
+    .ffill(limit=NEUTRAL_FILL_LIMIT)
+)
 
 # Label any remaining <NA> values as "Extended Neutral": either the Fed held the rate
 # flat for longer than the 6 month fill limit, or we are at the start of the sample
 # with no preceding cycle to inherit a label from
-fedfunds_grouped_cycles['cycle_filled'] = fedfunds_grouped_cycles['cycle_filled'].fillna('Extended Neutral')
+fedfunds_grouped_cycles["cycle_filled"] = fedfunds_grouped_cycles[
+    "cycle_filled"
+].fillna("Extended Neutral")
 
 # Confirm how much of the sample lands in each bucket
 display(Markdown(f"Table {next(table_number)}: Months By Cycle Label"))
-display(fedfunds_grouped_cycles['cycle_filled'].value_counts())
+display(fedfunds_grouped_cycles["cycle_filled"].value_counts())
 
 # Create a group key that increments whenever the Cycle value changes
-fedfunds_grouped_cycles['group'] = (fedfunds_grouped_cycles['cycle_filled'] != fedfunds_grouped_cycles['cycle_filled'].shift(1)).cumsum()
+fedfunds_grouped_cycles["group"] = (
+    fedfunds_grouped_cycles["cycle_filled"]
+    != fedfunds_grouped_cycles["cycle_filled"].shift(1)
+).cumsum()
 
 # Group by both the group key and Cycle label
 cycle_ranges = (
-    fedfunds_grouped_cycles.groupby(['group', 'cycle_filled'], sort=False)
+    fedfunds_grouped_cycles.groupby(["group", "cycle_filled"], sort=False)
     .agg(
-        start_date=('start_date', 'first'),
-        end_date=('end_date', 'last'),
-        fed_funds_start=('fed_funds_start', 'first'),
-        fed_funds_end=('fed_funds_end', 'last')
+        start_date=("start_date", "first"),
+        end_date=("end_date", "last"),
+        fed_funds_start=("fed_funds_start", "first"),
+        fed_funds_end=("fed_funds_end", "last"),
     )
     .reset_index(drop=False)
-    .drop(columns='group')
+    .drop(columns="group")
 )
 
 # Calc change in Fed Funds rate for each cycle
-cycle_ranges["fed_funds_change"] = cycle_ranges["fed_funds_end"] - cycle_ranges["fed_funds_start"]
+cycle_ranges["fed_funds_change"] = (
+    cycle_ranges["fed_funds_end"] - cycle_ranges["fed_funds_start"]
+)
 
 # Add cycle labels
 cycle_labels = [f"Cycle {i+1}" for i in range(len(cycle_ranges))]
 
 # Combine labels with cycle_ranges
-cycle_ranges['cycle_label'] = cycle_labels
+cycle_ranges["cycle_label"] = cycle_labels
 
 display(Markdown(f"Table {next(table_number)}: Fed Policy Cycles"))
 display(cycle_ranges)
@@ -376,7 +401,10 @@ spxt = load_data(
 spxt.index = pd.to_datetime(spxt.index).astype("datetime64[ns]")
 
 # Filter SPXT to date range
-spxt = spxt[(spxt.index >= pd.to_datetime(START_DATE)) & (spxt.index <= pd.to_datetime(END_DATE))]
+spxt = spxt[
+    (spxt.index >= pd.to_datetime(START_DATE))
+    & (spxt.index <= pd.to_datetime(END_DATE))
+]
 
 # Drop everything except the "close" column
 spxt = spxt[["Close"]]
@@ -386,7 +414,11 @@ spxt_monthly = spxt.resample("ME").last()
 spxt_monthly["Monthly_Return"] = spxt_monthly["Close"].pct_change()
 spxt_monthly = spxt_monthly.dropna()
 
-display(Markdown(f"Table {next(table_number)}: S&P 500 Total Return Index Monthly Close And Returns"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: S&P 500 Total Return Index Monthly Close And Returns"
+    )
+)
 display(spxt_monthly)
 
 # %% [markdown]
@@ -421,20 +453,26 @@ plot_time_series(
 
 # %%
 display(cycle_ranges.iloc[0])
-print(f"Cycle 1 Cumulative Return: {(1+spxt_monthly.loc['1990-01-31':'1990-06-30']['Monthly_Return']).cumprod()-1}")
+print(
+    f"Cycle 1 Cumulative Return: {(1+spxt_monthly.loc['1990-01-31':'1990-06-30']['Monthly_Return']).cumprod()-1}"
+)
 
 # %% [markdown]
 # And a second example, from Cycle 2, which was July of 1990 through March of 1993. This would have included rate decisions in the middle of June (portfolio allocations 7/1), through the middle of March (closing positions 3/31), and would therefore include monthly returns for July 1990 through March 1993.
 
 # %%
 display(cycle_ranges.iloc[1])
-print(f"Cycle 1 Cumulative Return: {(1+spxt_monthly.loc['1990-07-31':'1993-03-31']['Monthly_Return']).cumprod()-1}")
+print(
+    f"Cycle 1 Cumulative Return: {(1+spxt_monthly.loc['1990-07-31':'1993-03-31']['Monthly_Return']).cumprod()-1}"
+)
 
 # %% [markdown]
 # Based on the above, we can see that the `end_date` is value, but we need to bump the `start_date` to the beginning of the next month to correctly capture the monthly returns for the cycle. We'll call this column `adjusted_start_date`.
 
 # %%
-cycle_ranges['adjusted_start_date'] = cycle_ranges['start_date'] + pd.DateOffset(months=1)
+cycle_ranges["adjusted_start_date"] = cycle_ranges["start_date"] + pd.DateOffset(
+    months=1
+)
 
 display(Markdown(f"Table {next(table_number)}: Fed Policy Cycles, Adjusted Start Date"))
 display(cycle_ranges)
@@ -448,7 +486,11 @@ spxt_cycles = calc_fed_cycle_asset_performance(
     monthly_returns=spxt_monthly,
 )
 
-display(Markdown(f"Table {next(table_number)}: S&P 500 Total Return Index Performance By Fed Policy Cycle"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: S&P 500 Total Return Index Performance By Fed Policy Cycle"
+    )
+)
 display(spxt_cycles)
 
 # %%
@@ -460,7 +502,11 @@ spxt_cycles = calc_fed_cycle_asset_performance(
     monthly_returns=spxt_monthly,
 )
 
-display(Markdown(f"Table {next(table_number)}: S&P 500 Total Return Index Performance By Fed Policy Cycle"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: S&P 500 Total Return Index Performance By Fed Policy Cycle"
+    )
+)
 display(spxt_cycles)
 
 # %% [markdown]
@@ -579,7 +625,10 @@ treas_10y = load_data(
 treas_10y.index = pd.to_datetime(treas_10y.index).astype("datetime64[ns]")
 
 # Filter TREAS_10Y to date range
-treas_10y = treas_10y[(treas_10y.index >= pd.to_datetime(START_DATE)) & (treas_10y.index <= pd.to_datetime(END_DATE))]
+treas_10y = treas_10y[
+    (treas_10y.index >= pd.to_datetime(START_DATE))
+    & (treas_10y.index <= pd.to_datetime(END_DATE))
+]
 
 # Drop everything except the "close" column
 treas_10y = treas_10y[["Close"]]
@@ -589,7 +638,11 @@ treas_10y_monthly = treas_10y.resample("ME").last()
 treas_10y_monthly["Monthly_Return"] = treas_10y_monthly["Close"].pct_change()
 treas_10y_monthly = treas_10y_monthly.dropna()
 
-display(Markdown(f"Table {next(table_number)}: S&P US Treasury Bond 7-10 Year Total Return Index Monthly Close And Returns"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: S&P US Treasury Bond 7-10 Year Total Return Index Monthly Close And Returns"
+    )
+)
 display(treas_10y_monthly)
 
 # %% [markdown]
@@ -631,7 +684,11 @@ treas_10y_cycles = calc_fed_cycle_asset_performance(
     monthly_returns=treas_10y_monthly,
 )
 
-display(Markdown(f"Table {next(table_number)}: S&P US Treasury Bond 7-10 Year Total Return Index Performance By Fed Policy Cycle"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: S&P US Treasury Bond 7-10 Year Total Return Index Performance By Fed Policy Cycle"
+    )
+)
 display(treas_10y_cycles)
 
 # %% [markdown]
@@ -740,7 +797,10 @@ hy_bonds = load_data(
 hy_bonds.index = pd.to_datetime(hy_bonds.index).astype("datetime64[ns]")
 
 # Filter HY_BONDS to date range
-hy_bonds = hy_bonds[(hy_bonds.index >= pd.to_datetime(START_DATE)) & (hy_bonds.index <= pd.to_datetime(END_DATE))]
+hy_bonds = hy_bonds[
+    (hy_bonds.index >= pd.to_datetime(START_DATE))
+    & (hy_bonds.index <= pd.to_datetime(END_DATE))
+]
 
 # Drop everything except the "close" column
 hy_bonds = hy_bonds[["Close"]]
@@ -750,7 +810,11 @@ hy_bonds_monthly = hy_bonds.resample("ME").last()
 hy_bonds_monthly["Monthly_Return"] = hy_bonds_monthly["Close"].pct_change()
 hy_bonds_monthly = hy_bonds_monthly.dropna()
 
-display(Markdown(f"Table {next(table_number)}: Bloomberg US Corporate High Yield Total Return Index Monthly Close And Returns"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: Bloomberg US Corporate High Yield Total Return Index Monthly Close And Returns"
+    )
+)
 display(hy_bonds_monthly)
 
 # %% [markdown]
@@ -792,7 +856,11 @@ hy_bonds_cycles = calc_fed_cycle_asset_performance(
     monthly_returns=hy_bonds_monthly,
 )
 
-display(Markdown(f"Table {next(table_number)}: Bloomberg US Corporate High Yield Total Return Index Performance By Fed Policy Cycle"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: Bloomberg US Corporate High Yield Total Return Index Performance By Fed Policy Cycle"
+    )
+)
 display(hy_bonds_cycles)
 
 # %% [markdown]
@@ -899,7 +967,10 @@ gold = load_data(
 gold.index = pd.to_datetime(gold.index).astype("datetime64[ns]")
 
 # Filter GOLD to date range
-gold = gold[(gold.index >= pd.to_datetime(START_DATE)) & (gold.index <= pd.to_datetime(END_DATE))]
+gold = gold[
+    (gold.index >= pd.to_datetime(START_DATE))
+    & (gold.index <= pd.to_datetime(END_DATE))
+]
 
 # Drop everything except the "close" column
 gold = gold[["Close"]]
@@ -909,7 +980,9 @@ gold_monthly = gold.resample("ME").last()
 gold_monthly["Monthly_Return"] = gold_monthly["Close"].pct_change()
 gold_monthly = gold_monthly.dropna()
 
-display(Markdown(f"Table {next(table_number)}: Gold Spot Price Monthly Close And Returns"))
+display(
+    Markdown(f"Table {next(table_number)}: Gold Spot Price Monthly Close And Returns")
+)
 display(gold_monthly)
 
 # %% [markdown]
@@ -951,7 +1024,11 @@ gold_cycles = calc_fed_cycle_asset_performance(
     monthly_returns=gold_monthly,
 )
 
-display(Markdown(f"Table {next(table_number)}: Gold Spot Price Performance By Fed Policy Cycle"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: Gold Spot Price Performance By Fed Policy Cycle"
+    )
+)
 display(gold_cycles)
 
 # %% [markdown]
@@ -1044,9 +1121,11 @@ plot_scatter_regression_ffr_vs_returns(
 # We also have to be careful about *when* we are allowed to act on the signal. This is a similar discussion to matching the timing of economic data releases with the cycle labels, but we found that we could act on the 1st of the month following an FOMC decision, so we could use that following month's return.
 
 # %%
-fedfunds_grouped_cycles['cycle_invested'] = fedfunds_grouped_cycles['cycle_filled']
+fedfunds_grouped_cycles["cycle_invested"] = fedfunds_grouped_cycles["cycle_filled"]
 
-display(Markdown(f"Table {next(table_number)}: Monthly Cycle Labels With Implementation"))
+display(
+    Markdown(f"Table {next(table_number)}: Monthly Cycle Labels With Implementation")
+)
 display(fedfunds_grouped_cycles.head(50))
 
 # %% [markdown]
@@ -1056,34 +1135,46 @@ display(fedfunds_grouped_cycles.head(50))
 # Reset index to merge on date
 stocks_merged = pd.merge_asof(
     spxt_monthly.reset_index(),
-    fedfunds_grouped_cycles[['start_date', 'end_date', 'cycle_invested', 'group']].dropna(),
-    left_on='Date',
-    right_on='end_date',
-    direction='backward'
+    fedfunds_grouped_cycles[
+        ["start_date", "end_date", "cycle_invested", "group"]
+    ].dropna(),
+    left_on="Date",
+    right_on="end_date",
+    direction="backward",
 )
 
 # Drop rows where the date falls outside the cycle's end_date
-stocks_merged = stocks_merged[stocks_merged['Date'] <= stocks_merged['end_date']]
+stocks_merged = stocks_merged[stocks_merged["Date"] <= stocks_merged["end_date"]]
 stocks_merged = stocks_merged[["Date", "Monthly_Return", "cycle_invested", "group"]]
 
-display(Markdown(f"Table {next(table_number)}: SPXT Monthly Returns Merged With Cycle Labels"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: SPXT Monthly Returns Merged With Cycle Labels"
+    )
+)
 display(stocks_merged.head(15))
 
 # %%
 # Reset index to merge on date
 bonds_merged = pd.merge_asof(
     treas_10y_monthly.reset_index(),
-    fedfunds_grouped_cycles[['start_date', 'end_date', 'cycle_invested', 'group']].dropna(),
-    left_on='Date',
-    right_on='end_date',
-    direction='backward'
+    fedfunds_grouped_cycles[
+        ["start_date", "end_date", "cycle_invested", "group"]
+    ].dropna(),
+    left_on="Date",
+    right_on="end_date",
+    direction="backward",
 )
 
 # Drop rows where the date falls outside the cycle's end_date
-bonds_merged = bonds_merged[bonds_merged['Date'] <= bonds_merged['end_date']]
+bonds_merged = bonds_merged[bonds_merged["Date"] <= bonds_merged["end_date"]]
 bonds_merged = bonds_merged[["Date", "Monthly_Return", "cycle_invested", "group"]]
 
-display(Markdown(f"Table {next(table_number)}: 10Y Treasury Monthly Returns Merged With Cycle Labels"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: 10Y Treasury Monthly Returns Merged With Cycle Labels"
+    )
+)
 display(bonds_merged.head(15))
 
 # %% [markdown]
@@ -1091,71 +1182,105 @@ display(bonds_merged.head(15))
 
 # %%
 # Select the appropriate return based on cycle
-stocks_merged['strategy_return'] = stocks_merged.apply(
-    lambda row: row['Monthly_Return'] if row['cycle_invested'] in ['Tightening', 'Extended Neutral'] else None,
-    axis=1
+stocks_merged["strategy_return"] = stocks_merged.apply(
+    lambda row: (
+        row["Monthly_Return"]
+        if row["cycle_invested"] in ["Tightening", "Extended Neutral"]
+        else None
+    ),
+    axis=1,
 )
 
-bonds_merged['strategy_return'] = bonds_merged.apply(
-    lambda row: row['Monthly_Return'] if row['cycle_invested'] == 'Easing' else None,
-    axis=1
+bonds_merged["strategy_return"] = bonds_merged.apply(
+    lambda row: row["Monthly_Return"] if row["cycle_invested"] == "Easing" else None,
+    axis=1,
 )
 
 # Combine
-strategy = pd.concat([stocks_merged, bonds_merged]).dropna(subset=['strategy_return'])
-strategy = strategy.sort_values('Date')
+strategy = pd.concat([stocks_merged, bonds_merged]).dropna(subset=["strategy_return"])
+strategy = strategy.sort_values("Date")
 
-display(Markdown(f"Table {next(table_number)}: Strategy Monthly Returns, First 20 Months"))
+display(
+    Markdown(f"Table {next(table_number)}: Strategy Monthly Returns, First 20 Months")
+)
 display(strategy.head(20))
 
 # %%
 # Calculate cumulative returns and drawdown for spxt
-spxt_monthly['Cumulative_Return'] = (1 + spxt_monthly['Monthly_Return']).cumprod() - 1
-spxt_monthly['Cumulative_Return_Plus_One'] = 1 + spxt_monthly['Cumulative_Return']
-spxt_monthly['Rolling_Max'] = spxt_monthly['Cumulative_Return_Plus_One'].cummax()
-spxt_monthly['Drawdown'] = spxt_monthly['Cumulative_Return_Plus_One'] / spxt_monthly['Rolling_Max'] - 1
-spxt_monthly.drop(columns=['Cumulative_Return_Plus_One', 'Rolling_Max'], inplace=True)
+spxt_monthly["Cumulative_Return"] = (1 + spxt_monthly["Monthly_Return"]).cumprod() - 1
+spxt_monthly["Cumulative_Return_Plus_One"] = 1 + spxt_monthly["Cumulative_Return"]
+spxt_monthly["Rolling_Max"] = spxt_monthly["Cumulative_Return_Plus_One"].cummax()
+spxt_monthly["Drawdown"] = (
+    spxt_monthly["Cumulative_Return_Plus_One"] / spxt_monthly["Rolling_Max"] - 1
+)
+spxt_monthly.drop(columns=["Cumulative_Return_Plus_One", "Rolling_Max"], inplace=True)
 
 # Calculate cumulative returns and drawdown for treas_10y
-treas_10y_monthly['Cumulative_Return'] = (1 + treas_10y_monthly['Monthly_Return']).cumprod() - 1
-treas_10y_monthly['Cumulative_Return_Plus_One'] = 1 + treas_10y_monthly['Cumulative_Return']
-treas_10y_monthly['Rolling_Max'] = treas_10y_monthly['Cumulative_Return_Plus_One'].cummax()
-treas_10y_monthly['Drawdown'] = treas_10y_monthly['Cumulative_Return_Plus_One'] / treas_10y_monthly['Rolling_Max'] - 1
-treas_10y_monthly.drop(columns=['Cumulative_Return_Plus_One', 'Rolling_Max'], inplace=True)
-
-# Convert to DataFrame
-portfolio_monthly = strategy[['Date', 'strategy_return']].copy().set_index('Date')
-portfolio_monthly = portfolio_monthly.rename(columns={'strategy_return': 'Portfolio_Monthly_Return'})
-
-# Calculate cumulative returns and drawdown for the portfolio
-portfolio_monthly['Portfolio_Cumulative_Return'] = (1 + portfolio_monthly['Portfolio_Monthly_Return']).cumprod() - 1
-portfolio_monthly['Portfolio_Cumulative_Return_Plus_One'] = 1 + portfolio_monthly['Portfolio_Cumulative_Return']
-portfolio_monthly['Portfolio_Rolling_Max'] = portfolio_monthly['Portfolio_Cumulative_Return_Plus_One'].cummax()
-portfolio_monthly['Portfolio_Drawdown'] = portfolio_monthly['Portfolio_Cumulative_Return_Plus_One'] / portfolio_monthly['Portfolio_Rolling_Max'] - 1
-portfolio_monthly.drop(columns=['Portfolio_Cumulative_Return_Plus_One', 'Portfolio_Rolling_Max'], inplace=True)
-
-# Merge "spxt_monthly" and "treas_10y_monthly" into "portfolio_monthly" to compare cumulative returns
-portfolio_monthly = portfolio_monthly.join(
-    spxt_monthly['Monthly_Return'].rename('SPXT_Monthly_Return'),
-    how='left'
-).join(
-    spxt_monthly['Cumulative_Return'].rename('SPXT_Cumulative_Return'),
-    how='left'
-).join(
-    spxt_monthly['Drawdown'].rename('SPXT_Drawdown'),
-    how='left'
-).join(
-    treas_10y_monthly['Monthly_Return'].rename('10Y_Monthly_Return'),
-    how='left'
-).join(
-    treas_10y_monthly['Cumulative_Return'].rename('10Y_Cumulative_Return'),
-    how='left'
-).join(
-    treas_10y_monthly['Drawdown'].rename('10Y_Drawdown'),
-    how='left'
+treas_10y_monthly["Cumulative_Return"] = (
+    1 + treas_10y_monthly["Monthly_Return"]
+).cumprod() - 1
+treas_10y_monthly["Cumulative_Return_Plus_One"] = (
+    1 + treas_10y_monthly["Cumulative_Return"]
+)
+treas_10y_monthly["Rolling_Max"] = treas_10y_monthly[
+    "Cumulative_Return_Plus_One"
+].cummax()
+treas_10y_monthly["Drawdown"] = (
+    treas_10y_monthly["Cumulative_Return_Plus_One"] / treas_10y_monthly["Rolling_Max"]
+    - 1
+)
+treas_10y_monthly.drop(
+    columns=["Cumulative_Return_Plus_One", "Rolling_Max"], inplace=True
 )
 
-display(Markdown(f"Table {next(table_number)}: Portfolio, SPXT, And 10Y Monthly Returns, Cumulative Returns, And Drawdowns"))
+# Convert to DataFrame
+portfolio_monthly = strategy[["Date", "strategy_return"]].copy().set_index("Date")
+portfolio_monthly = portfolio_monthly.rename(
+    columns={"strategy_return": "Portfolio_Monthly_Return"}
+)
+
+# Calculate cumulative returns and drawdown for the portfolio
+portfolio_monthly["Portfolio_Cumulative_Return"] = (
+    1 + portfolio_monthly["Portfolio_Monthly_Return"]
+).cumprod() - 1
+portfolio_monthly["Portfolio_Cumulative_Return_Plus_One"] = (
+    1 + portfolio_monthly["Portfolio_Cumulative_Return"]
+)
+portfolio_monthly["Portfolio_Rolling_Max"] = portfolio_monthly[
+    "Portfolio_Cumulative_Return_Plus_One"
+].cummax()
+portfolio_monthly["Portfolio_Drawdown"] = (
+    portfolio_monthly["Portfolio_Cumulative_Return_Plus_One"]
+    / portfolio_monthly["Portfolio_Rolling_Max"]
+    - 1
+)
+portfolio_monthly.drop(
+    columns=["Portfolio_Cumulative_Return_Plus_One", "Portfolio_Rolling_Max"],
+    inplace=True,
+)
+
+# Merge "spxt_monthly" and "treas_10y_monthly" into "portfolio_monthly" to compare cumulative returns
+portfolio_monthly = (
+    portfolio_monthly.join(
+        spxt_monthly["Monthly_Return"].rename("SPXT_Monthly_Return"), how="left"
+    )
+    .join(
+        spxt_monthly["Cumulative_Return"].rename("SPXT_Cumulative_Return"), how="left"
+    )
+    .join(spxt_monthly["Drawdown"].rename("SPXT_Drawdown"), how="left")
+    .join(treas_10y_monthly["Monthly_Return"].rename("10Y_Monthly_Return"), how="left")
+    .join(
+        treas_10y_monthly["Cumulative_Return"].rename("10Y_Cumulative_Return"),
+        how="left",
+    )
+    .join(treas_10y_monthly["Drawdown"].rename("10Y_Drawdown"), how="left")
+)
+
+display(
+    Markdown(
+        f"Table {next(table_number)}: Portfolio, SPXT, And 10Y Monthly Returns, Cumulative Returns, And Drawdowns"
+    )
+)
 display(portfolio_monthly)
 
 # %% [markdown]
@@ -1172,7 +1297,11 @@ plot_time_series(
     df=portfolio_monthly,
     plot_start_date=START_DATE,
     plot_end_date=END_DATE,
-    plot_columns=["Portfolio_Monthly_Return", "SPXT_Monthly_Return", "10Y_Monthly_Return"],
+    plot_columns=[
+        "Portfolio_Monthly_Return",
+        "SPXT_Monthly_Return",
+        "10Y_Monthly_Return",
+    ],
     title=f"Figure {next(figure_number)}: Portfolio, SPXT, and 10Y Monthly Returns",
     x_label="Date",
     x_format="Year",
@@ -1199,7 +1328,11 @@ plot_time_series(
     df=portfolio_monthly,
     plot_start_date=START_DATE,
     plot_end_date=END_DATE,
-    plot_columns=["Portfolio_Cumulative_Return", "SPXT_Cumulative_Return", "10Y_Cumulative_Return"],
+    plot_columns=[
+        "Portfolio_Cumulative_Return",
+        "SPXT_Cumulative_Return",
+        "10Y_Cumulative_Return",
+    ],
     title=f"Figure {next(figure_number)}: Portfolio, SPXT, and 10Y Cumulative Returns",
     x_label="Date",
     x_format="Year",
@@ -1280,7 +1413,11 @@ t10y_sum_stats = summary_stats(
 )
 
 sum_stats = pd.concat([port_sum_stats, spxt_sum_stats, t10y_sum_stats])
-display(Markdown(f"Table {next(table_number)}: Summary Statistics, Portfolio, SPXT, And 10Y"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: Summary Statistics, Portfolio, SPXT, And 10Y"
+    )
+)
 display(sum_stats)
 
 # %% [markdown]
@@ -1296,7 +1433,9 @@ display(sum_stats)
 
 # %%
 for cycle in ["Extended Neutral", "Tightening", "Easing"]:
-    cum_return = (1 + strategy[strategy["cycle_invested"] == cycle]["Monthly_Return"]).cumprod() - 1
+    cum_return = (
+        1 + strategy[strategy["cycle_invested"] == cycle]["Monthly_Return"]
+    ).cumprod() - 1
     print(f"Cumulative return for {cycle}: {cum_return.iloc[-1]:.2%} ")
 
 # %% [markdown]
