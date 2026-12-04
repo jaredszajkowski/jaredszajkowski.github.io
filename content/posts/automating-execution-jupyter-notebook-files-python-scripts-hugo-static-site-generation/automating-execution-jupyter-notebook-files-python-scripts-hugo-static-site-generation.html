@@ -7796,18 +7796,157 @@ a.anchor-link {
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
 <main>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=307fa821">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=50bff117">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="Automating-Execution-of-Jupyter-Notebook-Files,-Python-Scripts,-and-Hugo-Static-Site-Generation">Automating Execution of Jupyter Notebook Files, Python Scripts, and Hugo Static Site Generation<a class="anchor-link" href="#Automating-Execution-of-Jupyter-Notebook-Files,-Python-Scripts,-and-Hugo-Static-Site-Generation">¶</a></h1>
+<h2 id="Post-Updates">Post Updates<a class="anchor-link" href="#Post-Updates">¶</a></h2>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=547ce63e">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=ed62c7bd">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>Update 11/16/2026: Converted this post from a template-driven post to a notebook-driven one, so the code blocks are now rendered straight from <code>dodo.py</code> when the notebook runs rather than injected as snippets. Reordered the walkthrough to match the current task order, in which the tasks that write into <code>static/</code> run before <code>hugo</code>, and removed the advice to run <code>doit</code> twice for a new post. Added the complete <code>settings.py</code>.</p>
+<p>Update 8/6/2026: Brought the walkthrough back in line with the current <code>dodo.py</code>. Added the Markdown export and cell tag removal, the <code>frontmatter.md</code> branch of <code>task_build_post_indices</code>, and the <code>task_copy_projects_research_exports</code> task. Corrected the notebook exports and the Schwab callback to write into <code>static/</code> rather than <code>public/</code>, and noted that <code>task_deploy_site</code> is no longer active. Added sections on how <code>doit</code> works and on the shape of the pipeline, and every code block below is now extracted from <code>dodo.py</code> at build time rather than pasted in by hand.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=f3aaa3b3">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="Introduction">Introduction<a class="anchor-link" href="#Introduction">¶</a></h2>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=dbc5b5fa">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>In this post, I'll cover the implementation of <a href="https://pydoit.org/">doit</a> to automate the execution of Jupyter notebook files, Python scripts, and building the Hugo static site. Many of the concepts covered below were introduced in <a href="https://finmath.uchicago.edu/curriculum/degree-concentrations/financial-computing/finm-32900/">FINM 32900 - Full-Stack Quantitative Finance</a>. This course emphasized the "full stack" approach, including the following:</p>
+<ul>
+<li>Use of GitHub</li>
+<li>Virtual environments</li>
+<li>Environment variables</li>
+<li>Use of various data sources (particularly WRDS)</li>
+<li>Processing/cleaning data</li>
+<li>GitHub actions</li>
+<li>Publishing data</li>
+<li>Restricting access to GitHub hosted sites</li>
+</ul>
+<p>The pipeline has changed a fair amount since I first published this post, so what follows reflects the current <code>dodo.py</code>.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=47382e5b">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="Motivation">Motivation<a class="anchor-link" href="#Motivation">¶</a></h2>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=faff484f">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The primary motivation for automation came from several realizations:</p>
+<ol>
+<li>Setting directory variables would avoid any issues with managing where the static files were stored locally</li>
+<li>I wanted to be able to pull updated data, execute Jupyter notebooks, and update the posts within my Hugo site without manual intervention</li>
+<li>I like to include the HTML and PDF exports of the Jupyter notebooks, which required copying the exports into the static files of the website</li>
+<li>I needed a system to build the "index.md" files that are present in each post directory, and automatically include Python code and functions (again, without copying/pasting or manual processes)</li>
+</ol>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=99029048">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="How-doit-Works">How doit Works<a class="anchor-link" href="#How-doit-Works">¶</a></h2>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=d147475e">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>If you have used <code>make</code>, <code>doit</code> will feel familiar: you declare tasks, you declare what each task depends on and what it produces, and the tool works out what actually needs to run. The difference is that everything is plain Python rather than a separate makefile syntax.</p>
+<p>A task is any function in <code>dodo.py</code> whose name begins with <code>task_</code>. The function returns a dictionary describing the work, and the keys that matter here are:</p>
+<ul>
+<li><code>actions</code> — what to run. Either a shell command as a string, or a Python callable.</li>
+<li><code>file_dep</code> — the files the task reads. If none of them have changed, the task is skipped.</li>
+<li><code>targets</code> — the files the task writes. If a target is missing, the task runs.</li>
+<li><code>task_dep</code> — other tasks that must run first, used when the ordering is not implied by files alone.</li>
+<li><code>uptodate</code> — a custom check that returns <code>True</code> when the task can be skipped, for cases where file timestamps are not the right signal.</li>
+<li><code>verbosity</code> — <code>2</code> lets the task's own output through to the terminal, which is what makes the print statements below visible.</li>
+</ul>
+<p>The one piece of <code>doit</code> behavior worth knowing before reading any further is that a task function can <code>yield</code> several dictionaries instead of returning one. Each becomes an independent sub-task with its own name and its own dependencies. That is what makes the per-post tasks possible: rather than one task that loops over every post directory, there is one sub-task <em>per</em> post directory, so a change to a single notebook only re-runs that notebook.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=5ae8e70d">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="The-Pipeline">The Pipeline<a class="anchor-link" href="#The-Pipeline">¶</a></h2>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=cdfbaae7">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The tasks below run in this order, each one depending on the last:</p>
+<ol>
+<li><code>config</code> — create the content, pages, posts, and public directories if they don't exist</li>
+<li><code>list_posts_subdirs</code> — enumerate the post directories</li>
+<li><code>run_post_notebooks</code> — execute any notebook whose contents have changed</li>
+<li><code>export_post_notebooks</code> — convert each notebook to HTML, PDF, and Markdown</li>
+<li><code>build_post_indices</code> — assemble the <code>index.md</code> for each post</li>
+<li><code>copy_notebook_exports</code> — copy the notebook HTML exports into <code>static/posts/&lt;slug&gt;/</code></li>
+<li><code>copy_projects_research_exports</code> — copy the research HTML into <code>static/projects-research/</code></li>
+<li><code>create_schwab_callback</code> — write the Schwab OAuth callback page</li>
+<li><code>clean_public</code> — delete the previous Hugo output</li>
+<li><code>build_site</code> — run <code>hugo</code></li>
+</ol>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=0c2c8fad">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7817,7 +7956,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=72a6dbc5">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=51380398">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7825,155 +7964,28 @@ a.anchor-link {
 <div class="jp-InputPrompt jp-InputArea-prompt">In [1]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Standard Library</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">IPython.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">Markdown</span><span class="p">,</span> <span class="n">display</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
-<span class="c1"># Data Handling</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<span class="n">src_directory</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">/</span> <span class="s2">"src"</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">src_directory</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">src_directory</span><span class="p">)</span>
 
-<span class="c1"># Data Visualization</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.dates</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mdates</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.ticker</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mtick</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">seaborn</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sns</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.ticker</span><span class="w"> </span><span class="kn">import</span> <span class="n">FormatStrFormatter</span><span class="p">,</span> <span class="n">FuncFormatter</span><span class="p">,</span> <span class="n">MultipleLocator</span>
-
-<span class="c1"># Data Sources</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">yfinance</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">yf</span>
-
-<span class="c1"># Statistical Analysis</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">statsmodels.api</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">sm</span>
-
-<span class="c1"># Machine Learning</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.decomposition</span><span class="w"> </span><span class="kn">import</span> <span class="n">PCA</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.preprocessing</span><span class="w"> </span><span class="kn">import</span> <span class="n">StandardScaler</span>
-
-<span class="c1"># Suppress warnings</span>
-<span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">)</span>
-</pre></div>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=b5d3911f">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="Add-Directories-To-Path">Add Directories To Path<a class="anchor-link" href="#Add-Directories-To-Path">¶</a></h2>
-</div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=eaed08fd">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [2]:</div>
-<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
-<div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Add the source subdirectory to the system path to allow import config from settings.py</span>
-<span class="n">current_directory</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getcwd</span><span class="p">())</span>
-<span class="n">website_base_directory</span> <span class="o">=</span> <span class="n">current_directory</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span>
-<span class="n">src_directory</span> <span class="o">=</span> <span class="n">website_base_directory</span> <span class="o">/</span> <span class="s2">"src"</span>
-<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">src_directory</span><span class="p">))</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">src_directory</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span> <span class="k">else</span> <span class="kc">None</span>
-
-<span class="c1"># Import settings.py</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">config</span>
 
-<span class="c1"># Add configured directories from config to path</span>
-<span class="n">SOURCE_DIR</span> <span class="o">=</span> <span class="n">config</span><span class="p">(</span><span class="s2">"SOURCE_DIR"</span><span class="p">)</span>
-<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">SOURCE_DIR</span><span class="p">)))</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">SOURCE_DIR</span><span class="p">))</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span> <span class="k">else</span> <span class="kc">None</span>
-
-<span class="c1"># Add other configured directories</span>
 <span class="n">BASE_DIR</span> <span class="o">=</span> <span class="n">config</span><span class="p">(</span><span class="s2">"BASE_DIR"</span><span class="p">)</span>
-<span class="n">CONTENT_DIR</span> <span class="o">=</span> <span class="n">config</span><span class="p">(</span><span class="s2">"CONTENT_DIR"</span><span class="p">)</span>
-<span class="n">POSTS_DIR</span> <span class="o">=</span> <span class="n">config</span><span class="p">(</span><span class="s2">"POSTS_DIR"</span><span class="p">)</span>
-<span class="n">PAGES_DIR</span> <span class="o">=</span> <span class="n">config</span><span class="p">(</span><span class="s2">"PAGES_DIR"</span><span class="p">)</span>
-<span class="n">PUBLIC_DIR</span> <span class="o">=</span> <span class="n">config</span><span class="p">(</span><span class="s2">"PUBLIC_DIR"</span><span class="p">)</span>
-<span class="n">SOURCE_DIR</span> <span class="o">=</span> <span class="n">config</span><span class="p">(</span><span class="s2">"SOURCE_DIR"</span><span class="p">)</span>
 <span class="n">DATA_DIR</span> <span class="o">=</span> <span class="n">config</span><span class="p">(</span><span class="s2">"DATA_DIR"</span><span class="p">)</span>
-<span class="n">DATA_MANUAL_DIR</span> <span class="o">=</span> <span class="n">config</span><span class="p">(</span><span class="s2">"DATA_MANUAL_DIR"</span><span class="p">)</span>
-
-<span class="c1"># Print system path</span>
-<span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">path</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">):</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">SOURCE_DIR</span> <span class="o">=</span> <span class="n">config</span><span class="p">(</span><span class="s2">"SOURCE_DIR"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
 </div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>0: /usr/lib/python313.zip
-1: /usr/lib/python3.13
-2: /usr/lib/python3.13/lib-dynload
-3: 
-4: /home/jared/python-virtual-envs/general-venv-p313/lib/python3.13/site-packages
-5: /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/src
-</pre>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=bfcc2cb6">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="Track-Index-Dependencies">Track Index Dependencies<a class="anchor-link" href="#Track-Index-Dependencies">¶</a></h2>
-</div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=273bf49c">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [3]:</div>
-<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
-<div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># Create file to track markdown dependencies</span>
-<span class="n">dep_file</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"index_dep.txt"</span><span class="p">)</span>
-<span class="n">dep_file</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
-</pre></div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
-</div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child jp-OutputArea-executeResult">
-<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[3]:</div>
-<div class="jp-RenderedText jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/plain" tabindex="0">
-<pre>0</pre>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=cb0b2cef">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=9f309860">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7983,163 +7995,105 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=090330c0">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
-<div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [4]:</div>
-<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
-<div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">export_track_md_deps</span><span class="w"> </span><span class="kn">import</span> <span class="n">export_track_md_deps</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">extract_python_source</span><span class="w"> </span><span class="kn">import</span> <span class="n">extract_python_source</span>
-</pre></div>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=3069fc09">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=b26ae557">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="dodo.py-Functions">dodo.py Functions<a class="anchor-link" href="#dodo.py-Functions">¶</a></h2>
+<p>The notebook behind this post needs only one function. <code>extract_python_source</code> returns a verbatim slice of a Python source file, addressed either by the name of a top-level function or by the banner comment that opens a section. A second small helper wraps that slice in a code fence so it renders as a code block in the post.</p>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=14fb88e0">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=658eafe4">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [5]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [2]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">extract_python_source</span><span class="w"> </span><span class="kn">import</span> <span class="n">extract_python_source</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=8c742666">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [3]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="c1"># The files this post walks through. Every code block below is sliced out of</span>
 <span class="c1"># these files when the notebook runs, so the post cannot drift from the source.</span>
 <span class="n">DODO_PY</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">BASE_DIR</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"dodo.py"</span>
 <span class="n">SETTINGS_PY</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">SOURCE_DIR</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"settings.py"</span>
-</pre></div>
-</div>
-</div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=02f6ed18">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [6]:</div>
-<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
-<div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># The opening sections of dodo.py, addressed by their banner comments.</span>
-<span class="k">for</span> <span class="n">md_filename</span><span class="p">,</span> <span class="n">section</span> <span class="ow">in</span> <span class="p">[</span>
-    <span class="p">(</span><span class="s2">"01_Imports.md"</span><span class="p">,</span> <span class="s2">"Import Libraries"</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">"02_Print_Green.md"</span><span class="p">,</span> <span class="s2">"Slurm Configuration"</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">"03_Directory_Variables.md"</span><span class="p">,</span> <span class="s2">"Set directory variables"</span><span class="p">),</span>
-    <span class="p">(</span><span class="s2">"04_Helper_Functions.md"</span><span class="p">,</span> <span class="s2">"Helper functions"</span><span class="p">),</span>
-<span class="p">]:</span>
-    <span class="n">export_track_md_deps</span><span class="p">(</span>
-        <span class="n">dep_file</span><span class="o">=</span><span class="n">dep_file</span><span class="p">,</span>
-        <span class="n">md_filename</span><span class="o">=</span><span class="n">md_filename</span><span class="p">,</span>
-        <span class="n">content</span><span class="o">=</span><span class="n">extract_python_source</span><span class="p">(</span><span class="n">DODO_PY</span><span class="p">,</span> <span class="n">section</span><span class="o">=</span><span class="n">section</span><span class="p">,</span> <span class="n">include_banner</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
-        <span class="n">output_type</span><span class="o">=</span><span class="s2">"python"</span><span class="p">,</span>
-    <span class="p">)</span>
-</pre></div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
-</div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>✅ Exported and tracked: 01_Imports.md
-✅ Exported and tracked: 02_Print_Green.md
-✅ Exported and tracked: 03_Directory_Variables.md
-✅ Exported and tracked: 04_Helper_Functions.md
-</pre>
-</div>
-</div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=c7e785f3">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [7]:</div>
-<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
-<div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="c1"># One code block per task, addressed by name so that reordering or reformatting</span>
-<span class="c1"># dodo.py cannot break the extraction. Renaming a task raises LookupError here</span>
-<span class="c1"># rather than silently leaving a stale code block in the post.</span>
-<span class="n">TASKS</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">"task_config"</span><span class="p">,</span>
-    <span class="s2">"task_list_posts_subdirs"</span><span class="p">,</span>
-    <span class="s2">"task_run_post_notebooks"</span><span class="p">,</span>
-    <span class="s2">"task_export_post_notebooks"</span><span class="p">,</span>
-    <span class="s2">"task_build_post_indices"</span><span class="p">,</span>
-    <span class="s2">"task_clean_public"</span><span class="p">,</span>
-    <span class="s2">"task_build_site"</span><span class="p">,</span>
-    <span class="s2">"task_copy_notebook_exports"</span><span class="p">,</span>
-    <span class="s2">"task_copy_projects_research_exports"</span><span class="p">,</span>
-    <span class="s2">"task_create_schwab_callback"</span><span class="p">,</span>
-    <span class="s2">"task_deploy_site"</span><span class="p">,</span>
-<span class="p">]</span>
 
-<span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">task</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">TASKS</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">5</span><span class="p">):</span>
-    <span class="n">export_track_md_deps</span><span class="p">(</span>
-        <span class="n">dep_file</span><span class="o">=</span><span class="n">dep_file</span><span class="p">,</span>
-        <span class="n">md_filename</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">i</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">task</span><span class="si">}</span><span class="s2">.md"</span><span class="p">,</span>
-        <span class="n">content</span><span class="o">=</span><span class="n">extract_python_source</span><span class="p">(</span><span class="n">DODO_PY</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">task</span><span class="p">),</span>
-        <span class="n">output_type</span><span class="o">=</span><span class="s2">"python"</span><span class="p">,</span>
-    <span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">show_source</span><span class="p">(</span><span class="n">code</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Render a string of Python source as a python code block."""</span>
+    <span class="c1"># Hugo expands shortcodes even inside code fences, so escape any that appear</span>
+    <span class="c1"># in the source to have them rendered literally</span>
+    <span class="n">code</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\{\{&lt;\s*(.*?)\s*&gt;\}\}"</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"{{&lt;/* \1 */&gt;}}"</span><span class="p">,</span> <span class="n">code</span><span class="p">)</span>
+    <span class="c1"># Use a fence longer than any backtick run inside the source</span>
+    <span class="n">longest</span> <span class="o">=</span> <span class="nb">max</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">run</span><span class="p">)</span> <span class="k">for</span> <span class="n">run</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"`+"</span><span class="p">,</span> <span class="n">code</span><span class="p">)),</span> <span class="n">default</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">fence</span> <span class="o">=</span> <span class="s2">"`"</span> <span class="o">*</span> <span class="nb">max</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">longest</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">display</span><span class="p">(</span><span class="n">Markdown</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">fence</span><span class="si">}</span><span class="s2">python</span><span class="se">\n</span><span class="si">{</span><span class="n">code</span><span class="si">}</span><span class="se">\n</span><span class="si">{</span><span class="n">fence</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
 </div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>✅ Exported and tracked: 05_task_config.md
-✅ Exported and tracked: 06_task_list_posts_subdirs.md
-✅ Exported and tracked: 07_task_run_post_notebooks.md
-✅ Exported and tracked: 08_task_export_post_notebooks.md
-✅ Exported and tracked: 09_task_build_post_indices.md
-✅ Exported and tracked: 10_task_clean_public.md
-✅ Exported and tracked: 11_task_build_site.md
-✅ Exported and tracked: 12_task_copy_notebook_exports.md
-✅ Exported and tracked: 13_task_copy_projects_research_exports.md
-✅ Exported and tracked: 14_task_create_schwab_callback.md
-✅ Exported and tracked: 15_task_deploy_site.md
-</pre>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=f21c9dfd">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=c6f1521b">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="Complete-dodo.py-File">Complete dodo.py File<a class="anchor-link" href="#Complete-dodo.py-File">¶</a></h2>
+<h2 id="dodo.py">dodo.py<a class="anchor-link" href="#dodo.py">¶</a></h2>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=f371e1f5">
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=eecfdc67">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The <code>dodo.py</code> file in the primary directory is referenced by <code>doit</code> and includes all imports, functions, environment variables, etc. as required to execute the desired code. My <code>dodo.py</code> is broken down as follows:</p>
+<p>Every code block in this section is sliced out of the live <code>dodo.py</code> when the notebook backing this post runs, using the <code>extract_python_source</code> helper above, which addresses each task by name and each opening section by its banner comment. This started as a correction: I had pasted the code in by hand, then changed <code>dodo.py</code> repeatedly without coming back to update the post, and it drifted badly. Extracting the code means a renamed task now fails the build with a <code>LookupError</code> instead of quietly leaving a stale listing here.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=3da18593">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h3 id="Imports">Imports<a class="anchor-link" href="#Imports">¶</a></h3>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=fcdd7885">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The initial imports are as follows:</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=458fca75">
 <div class="jp-Cell-outputWrapper">
 <div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
 </div>
@@ -8147,9 +8101,7 @@ a.anchor-link {
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
-<div class="highlight"><pre><span></span><span class="sd">"""Execute with `doit` in the terminal."""</span>
-
-<span class="c1">#######################################</span>
+<div class="highlight"><pre><span></span><span class="c1">#######################################</span>
 <span class="c1">## Import Libraries</span>
 <span class="c1">#######################################</span>
 
@@ -8184,8 +8136,55 @@ a.anchor-link {
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">doit.reporter</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConsoleReporter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">settings</span><span class="w"> </span><span class="kn">import</span> <span class="n">config</span>
-
-<span class="c1">#######################################</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=73e0ad43">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>This first adds the <code>/src/</code> subdirectory to the path (required later on), and then imports any other required modules. I prefer to sort all imports alphabetically for easy reference and readability.</p>
+<p>The comment block at the end, along with the <code>doit.reporter</code> and <code>settings</code> imports, belongs to the custom reporter covered in the next section. That code came from the UChicago FINM 32900 course, and the credit to <a href="https://github.com/jmbejara">Jeremy Bejarano</a> is kept inline so it travels with the code.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=45f1777a">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h3 id="Print-PyDoit-Text-in-Green">Print PyDoit Text in Green<a class="anchor-link" href="#Print-PyDoit-Text-in-Green">¶</a></h3>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=bc11c7de">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>Next, I use the following code to help differentiate the various outputs in the terminal when executing <code>doit</code>. <code>GreenReporter</code> subclasses the default console reporter and wraps each task line in green, so the task names stand out from whatever the tasks themselves write to stdout and stderr.</p>
+<p>This section also sets <code>DOIT_CONFIG</code>, which selects the SQLite backend and the location of the dependency database. The <code>SLURM_JOB_ID</code> check drops the colored reporter when running under a Slurm scheduler, where the escape codes would only clutter the job log:</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=675f4ac0">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="c1">#######################################</span>
 <span class="c1">## Slurm Configuration</span>
 <span class="c1">#######################################</span>
 
@@ -8221,8 +8220,42 @@ a.anchor-link {
         <span class="s2">"dep_file"</span><span class="p">:</span> <span class="s2">"./.doit-db.sqlite"</span>
     <span class="p">}</span>
 <span class="n">init</span><span class="p">(</span><span class="n">autoreset</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-
-<span class="c1">#######################################</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=149fec40">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h3 id="Set-Directory-Variables">Set Directory Variables<a class="anchor-link" href="#Set-Directory-Variables">¶</a></h3>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=9d4c02c5">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>Next, I establish the variables that reference some of the more important directories and subdirectories in the project:</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=2761530b">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="c1">#######################################</span>
 <span class="c1">## Set directory variables</span>
 <span class="c1">#######################################</span>
 
@@ -8235,8 +8268,53 @@ a.anchor-link {
 <span class="n">SOURCE_DIR</span> <span class="o">=</span> <span class="n">config</span><span class="p">(</span><span class="s2">"SOURCE_DIR"</span><span class="p">)</span>
 <span class="n">DATA_DIR</span> <span class="o">=</span> <span class="n">config</span><span class="p">(</span><span class="s2">"DATA_DIR"</span><span class="p">)</span>
 <span class="n">DATA_MANUAL_DIR</span> <span class="o">=</span> <span class="n">config</span><span class="p">(</span><span class="s2">"DATA_MANUAL_DIR"</span><span class="p">)</span>
-
-<span class="c1">#######################################</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=8be8639c">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>These directory variables are set from the <code>settings.py</code> file in the <code>/src/</code> directory. Setting these directory variables allows me to reference them at any point later on in the <code>dodo.py</code> file.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=795d367e">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h3 id="Helper-Functions">Helper Functions<a class="anchor-link" href="#Helper-Functions">¶</a></h3>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=6aef05dc">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The following are several helper functions that are referenced in the tasks. These are somewhat self explanatory, and are used by the task functions in the next section below:</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=ab7d7ea6">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="c1">#######################################</span>
 <span class="c1">## Helper functions</span>
 <span class="c1">#######################################</span>
 
@@ -8295,12 +8373,43 @@ a.anchor-link {
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"🧹 Removed </span><span class="si">{</span><span class="n">files_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"✅ No _files directory to remove for </span><span class="si">{</span><span class="n">notebook_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-<span class="c1">#######################################</span>
-<span class="c1">## PyDoit tasks</span>
-<span class="c1">#######################################</span>
-
-<span class="k">def</span><span class="w"> </span><span class="nf">task_config</span><span class="p">():</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=e33cf828">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h3 id="Tasks">Tasks<a class="anchor-link" href="#Tasks">¶</a></h3>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=6552a2d9">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>Next, we will look at the individual tasks that are being executed by <code>doit</code>.</p>
+<p>The config task creates the base directories for the Hugo site:</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=af7f3a80">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">task_config</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Create empty directories for content, page, post, and public if they don't exist"""</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"actions"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"ipython ./src/settings.py"</span><span class="p">],</span>
@@ -8309,9 +8418,31 @@ a.anchor-link {
         <span class="s2">"verbosity"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
         <span class="s2">"clean"</span><span class="p">:</span> <span class="p">[],</span>  <span class="c1"># Don't clean these files by default.</span>
     <span class="p">}</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">task_list_posts_subdirs</span><span class="p">():</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=ff049ebf">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The <code>task_list_posts_subdirs</code> function is not strictly necessary. It was the starting point when I began building the <code>dodo.py</code> file, and I have kept it because the printed list of post directories is a useful sanity check at the top of every run:</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=dc40dbf4">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">task_list_posts_subdirs</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Create a list of the subdirectories of the posts directory"""</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">"actions"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"python ./src/list_posts_subdirs.py"</span><span class="p">],</span>
@@ -8320,8 +8451,37 @@ a.anchor-link {
         <span class="s2">"verbosity"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
         <span class="s2">"clean"</span><span class="p">:</span> <span class="p">[],</span>  <span class="c1"># Don't clean these files by default.</span>
     <span class="p">}</span>
-
-<span class="k">def</span><span class="w"> </span><span class="nf">task_run_post_notebooks</span><span class="p">():</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=612e5746">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The <code>task_run_post_notebooks</code> function performs the following actions:</p>
+<ol>
+<li>Finds all of the "post" subdirectories</li>
+<li>In each "post" directory, it executes the jupyter notebook file (if found) that has the same name as the post</li>
+<li>The hash of the code and markdown cells in the notebook is also checked, and if the hash has not changed since the last run, then it skips executing the notebook</li>
+<li>After the notebook is executed (or not), the log is updated with the date and action</li>
+</ol>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=ff2ac524">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">task_run_post_notebooks</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Execute notebooks that match their subdirectory names and only when code or markdown content has changed"""</span>
     <span class="k">for</span> <span class="n">subdir</span> <span class="ow">in</span> <span class="n">POSTS_DIR</span><span class="o">.</span><span class="n">iterdir</span><span class="p">():</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">subdir</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
@@ -8384,8 +8544,33 @@ a.anchor-link {
             <span class="s2">"uptodate"</span><span class="p">:</span> <span class="p">[</span><span class="n">source_has_changed</span><span class="p">],</span>
             <span class="s2">"verbosity"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
         <span class="p">}</span>
-
-<span class="k">def</span><span class="w"> </span><span class="nf">task_export_post_notebooks</span><span class="p">():</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=3618ec45">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>Next, the <code>task_export_post_notebooks</code> function exports the executed jupyter notebook to HTML, PDF, and Markdown formats. The HTML and PDF exports are what get linked at the bottom of each post; the Markdown export is what becomes the body of the post itself (see <code>task_build_post_indices</code> below).</p>
+<p>All three exports pass through <code>TagRemovePreprocessor</code>. Any cell tagged <code>remove_input</code> has its source stripped from the export while its output is kept. I use this for cells that build a sentence of narrative prose around a computed figure, where the number belongs in the post but the f-string that produced it does not. It is also how the code blocks in this post are produced: each one is the output of a tagged cell that calls <code>extract_python_source</code>.</p>
+<p>The two cleanup helpers run in between: <code>clean_notebook_md_files</code> clears out the <code>_files</code> directory from any previous Markdown export before the new one is written, and <code>clean_pdf_export_pngs</code> removes the temporary images nbconvert leaves behind after the PDF export.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=abcf3f11">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">task_export_post_notebooks</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Export executed notebooks to HTML, PDF, and Markdown and clean temp PNGs"""</span>
     <span class="k">for</span> <span class="n">subdir</span> <span class="ow">in</span> <span class="n">POSTS_DIR</span><span class="o">.</span><span class="n">iterdir</span><span class="p">():</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">subdir</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
@@ -8421,8 +8606,36 @@ a.anchor-link {
             <span class="s2">"verbosity"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
             <span class="s2">"clean"</span><span class="p">:</span> <span class="p">[],</span>  <span class="c1"># Don't clean these files by default.</span>
         <span class="p">}</span>
-
-<span class="k">def</span><span class="w"> </span><span class="nf">task_build_post_indices</span><span class="p">():</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=1853e9b2">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The <code>task_build_post_indices</code> function builds the <code>index.md</code> file within each "post" directory. There are two ways a post can be assembled, and the task branches on whichever marker file it finds in the directory:</p>
+<ul>
+<li><strong>Template-driven posts</strong> have an <code>index_temp.md</code> file. This is a hand-written template containing the Hugo front matter, the prose, and a set of <code>&lt;!-- INSERT_&lt;name&gt;_HERE --&gt;</code> placeholder comments. Alongside it, an <code>index_dep.txt</code> file lists the markdown snippets that fill those placeholders. <code>build_index.py</code> does the substitution.</li>
+<li><strong>Notebook-driven posts</strong> have a <code>frontmatter.md</code> file, which holds nothing but the Hugo front matter. The body of the post is the Markdown export of the notebook produced by <code>task_export_post_notebooks</code> above, and the two are simply concatenated.</li>
+</ul>
+<p>Notebook-driven posts are what I use for most writing now, since it means the post and the analysis are the same file and cannot fall out of sync. The template-driven branch is still in <code>dodo.py</code> because a handful of older posts still use it, but I am converting those as I revisit them — this post was one of them.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=6a997c05">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">task_build_post_indices</span><span class="p">():</span>
     <span class="k">for</span> <span class="n">subdir</span> <span class="ow">in</span> <span class="n">POSTS_DIR</span><span class="o">.</span><span class="n">iterdir</span><span class="p">():</span>
 <span class="w">        </span><span class="sd">"""Run build_index.py in each post subdirectory to generate index.md."""</span>
         <span class="k">if</span> <span class="n">subdir</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span> <span class="ow">and</span> <span class="p">(</span><span class="n">subdir</span> <span class="o">/</span> <span class="s2">"index_temp.md"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
@@ -8457,7 +8670,7 @@ a.anchor-link {
 
             <span class="k">def</span><span class="w"> </span><span class="nf">build_index</span><span class="p">(</span><span class="n">frontmatter</span><span class="o">=</span><span class="n">frontmatter_path</span><span class="p">,</span> <span class="n">nb_md</span><span class="o">=</span><span class="n">nb_md_path</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">index_path</span><span class="p">):</span>
                 <span class="n">content</span> <span class="o">=</span> <span class="n">frontmatter</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">nb_md</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span>
-                <span class="n">content</span> <span class="o">=</span> <span class="n">content</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">## Code</span><span class="se">\n\n</span><span class="s2">{{&lt; post-files &gt;}}</span><span class="se">\n</span><span class="s2">"</span>
+                <span class="n">content</span> <span class="o">=</span> <span class="n">content</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">## Code</span><span class="se">\n\n</span><span class="s2">{{&lt;/* post-files */&gt;}}</span><span class="se">\n</span><span class="s2">"</span>
                 <span class="n">index</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">content</span><span class="p">)</span>
 
             <span class="k">yield</span> <span class="p">{</span>
@@ -8469,8 +8682,52 @@ a.anchor-link {
                 <span class="s2">"verbosity"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
                 <span class="s2">"clean"</span><span class="p">:</span> <span class="p">[],</span>  <span class="c1"># Don't clean these files by default.</span>
             <span class="p">}</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=fd9c54aa">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>Note that the notebook-driven branch appends a <code>## Code</code> heading and a <code>post-files</code> shortcode to the end of every generated <code>index.md</code>. That shortcode is what renders the links to the <code>.ipynb</code>, <code>.html</code>, and <code>.pdf</code> exports at the bottom of each post, and it builds those links from the <code>slug</code> in the front matter — so the slug has to match the actual filenames in the post directory.</p>
+<p>The two branches are not mutually exclusive in the code, so a directory containing both an <code>index_temp.md</code> and a <code>frontmatter.md</code> would yield two tasks writing the same <code>index.md</code>. In practice each post uses one or the other.</p>
+<p>For the template-driven branch, the dependencies are established within the jupyter notebook for each post, so <code>index_dep.txt</code> is rewritten every time the notebook is executed. Here is an example of the file being created and then appended to by the <a href="/posts/reusable-extensible-python-functions-financial-data-analysis/#export_track_md_deps"><code>export_track_md_deps</code></a> function:</p>
+<div class="highlight"><pre><span></span><span class="c1"># Create file to track markdown dependencies</span>
+<span class="n">dep_file</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"index_dep.txt"</span><span class="p">)</span>
+<span class="n">dep_file</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
 
-<span class="k">def</span><span class="w"> </span><span class="nf">task_copy_notebook_exports</span><span class="p">():</span>
+<span class="c1"># Copy this &lt;!-- INSERT_01_VIX_Stats_By_Year_HERE --&gt; to index_temp.md</span>
+<span class="n">export_track_md_deps</span><span class="p">(</span><span class="n">dep_file</span><span class="o">=</span><span class="n">dep_file</span><span class="p">,</span> <span class="n">md_filename</span><span class="o">=</span><span class="s2">"01_VIX_Stats_By_Year.md"</span><span class="p">,</span> <span class="n">content</span><span class="o">=</span><span class="n">vix_stats_by_year</span><span class="o">.</span><span class="n">to_markdown</span><span class="p">(</span><span class="n">floatfmt</span><span class="o">=</span><span class="s2">".2f"</span><span class="p">))</span>
+
+<span class="c1"># Copy this &lt;!-- INSERT_02_VVIX_DF_Info_HERE --&gt; to index_temp.md</span>
+<span class="n">export_track_md_deps</span><span class="p">(</span><span class="n">dep_file</span><span class="o">=</span><span class="n">dep_file</span><span class="p">,</span> <span class="n">md_filename</span><span class="o">=</span><span class="s2">"02_VVIX_DF_Info.md"</span><span class="p">,</span> <span class="n">content</span><span class="o">=</span><span class="n">df_info_markdown</span><span class="p">(</span><span class="n">vix</span><span class="p">))</span>
+
+<span class="c1"># Copy this &lt;!-- INSERT_11_Net_Profit_Percent_HERE --&gt; to index_temp.md</span>
+<span class="n">export_track_md_deps</span><span class="p">(</span><span class="n">dep_file</span><span class="o">=</span><span class="n">dep_file</span><span class="p">,</span> <span class="n">md_filename</span><span class="o">=</span><span class="s2">"11_Net_Profit_Percent.md"</span><span class="p">,</span> <span class="n">content</span><span class="o">=</span><span class="n">net_profit_percent_str</span><span class="p">)</span>
+</pre></div>
+<p>The <code>task_copy_notebook_exports</code> function copies the HTML exports generated above into <code>static/posts/&lt;slug&gt;/</code>, where Hugo will pick them up as static assets.</p>
+<p>The reason for the extra copy is that the exports live next to the content they were generated from, inside each post directory. Hugo would otherwise treat those <code>.html</code> files as pages in their own right, so my <code>hugo.toml</code> sets:</p>
+<div class="highlight"><pre><span></span><span class="n">ignoreFiles</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s1">'\.html$'</span><span class="p">]</span>
+</pre></div>
+<p>That keeps the exports from being rendered as pages, but it also means they never reach the built site on their own — hence copying them into <code>static/</code>. (As of Hugo v0.158+, <code>security.allowContent</code> blocks <code>text/html</code> content as well.)</p>
+<p>The ordering matters here. <code>hugo</code> copies <code>static/</code> into <code>public/</code> as part of the build, so this task and the two that follow it have to finish before <code>task_build_site</code> runs. An earlier version of this pipeline ran them <em>after</em> the build, which meant a brand new notebook export did not appear on the site until the next run.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=4a795a7a">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">task_copy_notebook_exports</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Copy notebook HTML exports into the Hugo static/posts/&lt;slug&gt;/ folders"""</span>
     <span class="k">for</span> <span class="n">subdir</span> <span class="ow">in</span> <span class="n">POSTS_DIR</span><span class="o">.</span><span class="n">iterdir</span><span class="p">():</span>
         <span class="k">if</span> <span class="n">subdir</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
@@ -8519,8 +8776,31 @@ a.anchor-link {
                 <span class="s2">"verbosity"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
                 <span class="s2">"clean"</span><span class="p">:</span> <span class="p">[],</span>  <span class="c1"># Don't clean these files by default.</span>
             <span class="p">}</span>
-
-<span class="k">def</span><span class="w"> </span><span class="nf">task_copy_projects_research_exports</span><span class="p">():</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=ae58b650">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The <code>task_copy_projects_research_exports</code> function does the same thing for the HTML files that back the projects and research page. Those are not notebook exports tied to a post, so they get copied wholesale from the page directory into <code>static/projects-research/</code>.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=ffb2dfb3">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">task_copy_projects_research_exports</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Copy all HTML files from the projects-research page to the Hugo static/ folder"""</span>
     <span class="n">src_dir</span> <span class="o">=</span> <span class="n">PAGES_DIR</span> <span class="o">/</span> <span class="s2">"projects-research"</span>
     <span class="n">dest_dir</span> <span class="o">=</span> <span class="n">STATIC_DIR</span> <span class="o">/</span> <span class="s2">"projects-research"</span>
@@ -8544,8 +8824,31 @@ a.anchor-link {
         <span class="s2">"verbosity"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
         <span class="s2">"clean"</span><span class="p">:</span> <span class="p">[],</span>  <span class="c1"># Don't clean these files by default.</span>
     <span class="p">}</span>
-
-<span class="k">def</span><span class="w"> </span><span class="nf">task_create_schwab_callback</span><span class="p">():</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=38579285">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The <code>task_create_schwab_callback</code> function creates a simple HTML file that will read the authorization code when using OAuth with the Schwab API.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=ad51de0a">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">task_create_schwab_callback</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Create a Schwab callback URL by creating /static/schwab_callback/index.html and placing the html code in it"""</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">create_callback</span><span class="p">():</span>
         <span class="n">callback_path</span> <span class="o">=</span> <span class="n">STATIC_DIR</span> <span class="o">/</span> <span class="s2">"schwab_callback"</span> <span class="o">/</span> <span class="s2">"index.html"</span>
@@ -8573,8 +8876,31 @@ a.anchor-link {
         <span class="s2">"verbosity"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
         <span class="s2">"clean"</span><span class="p">:</span> <span class="p">[],</span>  <span class="c1"># Don't clean these files by default.</span>
     <span class="p">}</span>
-
-<span class="k">def</span><span class="w"> </span><span class="nf">task_clean_public</span><span class="p">():</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=38f5912b">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The <code>task_clean_public</code> function removes the public directory within the static site. This is necessary to clean out any stale files or directories left over from a previous build. It depends on <code>create_schwab_callback</code>, the last of the tasks that write into <code>static/</code>, so everything Hugo needs is in place before the old output is thrown away.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=5510fb10">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">task_clean_public</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Remove the Hugo public directory before rebuilding the site."""</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">remove_public</span><span class="p">():</span>
         <span class="k">if</span> <span class="n">PUBLIC_DIR</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
@@ -8588,8 +8914,31 @@ a.anchor-link {
         <span class="s2">"verbosity"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
         <span class="s2">"clean"</span><span class="p">:</span> <span class="p">[],</span>  <span class="c1"># Don't clean these files by default.</span>
     <span class="p">}</span>
-
-<span class="k">def</span><span class="w"> </span><span class="nf">task_build_site</span><span class="p">():</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=60aaf117">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The <code>task_build_site</code> function builds the Hugo static site. It runs last, for the reason given above.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=a96f05b6">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">task_build_site</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Build the Hugo static site.</span>
 
 <span class="sd">    Runs last: `hugo` copies static/ into public/, so every task that writes</span>
@@ -8602,8 +8951,31 @@ a.anchor-link {
         <span class="s2">"verbosity"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
         <span class="s2">"clean"</span><span class="p">:</span> <span class="p">[],</span>  <span class="c1"># Don't clean these files by default.</span>
     <span class="p">}</span>
-
-<span class="c1"># def task_deploy_site():</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=0915cc10">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>There is one more task in the file, <code>task_deploy_site</code>, which prompts for a commit message, stages and commits everything, and pushes to GitHub. <strong>It is currently commented out</strong> — I do my commits and pushes manually — but I am leaving it in the file for reference:</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=8b2b85a8">
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-OutputArea-output" data-mime-type="text/markdown" tabindex="0">
+<div class="highlight"><pre><span></span><span class="c1"># def task_deploy_site():</span>
 <span class="c1">#     """Prompt for a commit message and push to GitHub"""</span>
 <span class="c1">#     def commit_and_push():</span>
 <span class="c1">#         message = input("What is the commit message? ")</span>
@@ -8631,17 +9003,40 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=3424a823">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=8a582009">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="Complete-settings.py-File">Complete settings.py File<a class="anchor-link" href="#Complete-settings.py-File">¶</a></h2>
+<p>As (likely) expected, a good portion of the above code was generated by ChatGPT - somewhere ~ 50%-75%. The balance was generated by myself or modified using the base code provided. Importantly, the general idea of automating the entire process within Hugo and processing the post subdirectories is original (as far as I know).</p>
+<p>Taken together, the sections above are the whole of <code>dodo.py</code>. The complete <code>settings.py</code> file follows.</p>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=d35bf3fb">
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=2602a1ca">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="settings.py">settings.py<a class="anchor-link" href="#settings.py">¶</a></h2>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=e1649821">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The <code>settings.py</code> file in the <code>/src/</code> directory is where the directory variables used by <code>dodo.py</code> are defined. It builds a dictionary of default paths relative to the repository root, merges in any values from the <code>.env</code> file, and exposes the result through <code>config()</code>:</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell celltag_remove_input" id="cell-id=68f62110">
 <div class="jp-Cell-outputWrapper">
 <div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
 </div>
@@ -8737,6 +9132,7 @@ a.anchor-link {
     <span class="s2">"SOURCE_DIR"</span><span class="p">:</span> <span class="n">if_relative_make_abs</span><span class="p">(</span><span class="n">BASE_DIR</span> <span class="o">/</span> <span class="s2">"src"</span><span class="p">),</span>
     <span class="s2">"DATA_DIR"</span><span class="p">:</span> <span class="n">if_relative_make_abs</span><span class="p">(</span><span class="n">WEBSITES_DIR</span> <span class="o">/</span> <span class="s2">"Data"</span><span class="p">),</span>
     <span class="s2">"DATA_MANUAL_DIR"</span><span class="p">:</span> <span class="n">if_relative_make_abs</span><span class="p">(</span><span class="n">WEBSITES_DIR</span> <span class="o">/</span> <span class="s2">"Data_Manual"</span><span class="p">),</span>
+    <span class="s2">"BACKTESTS_DIR"</span><span class="p">:</span> <span class="n">if_relative_make_abs</span><span class="p">(</span><span class="n">WEBSITES_DIR</span> <span class="o">/</span> <span class="s2">"Backtests"</span><span class="p">),</span>
     <span class="s2">"OS_TYPE"</span><span class="p">:</span> <span class="n">get_os</span><span class="p">(),</span>
 <span class="p">}</span>
 
@@ -8778,6 +9174,7 @@ a.anchor-link {
 <span class="k">def</span><span class="w"> </span><span class="nf">create_directories</span><span class="p">():</span>
     <span class="n">config</span><span class="p">(</span><span class="s2">"DATA_DIR"</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">config</span><span class="p">(</span><span class="s2">"DATA_MANUAL_DIR"</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">config</span><span class="p">(</span><span class="s2">"BACKTESTS_DIR"</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 
 <span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
@@ -8788,22 +9185,62 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=c9c8debb">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=eb9f4d2d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="Executing-doit">Executing doit<a class="anchor-link" href="#Executing-doit">¶</a></h2>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=28604505">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=99766b55">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>To execute <code>doit</code>, simply run:</p>
+<pre><code>$ doit</code></pre>
+<p>in the terminal after changing to the high level directory.</p>
+<p>Alternatively, you can list the individual tasks with:</p>
+<pre><code>$ doit list</code></pre>
+<p>and then execute individually, such as:</p>
+<pre><code>$ doit build_post_indices</code></pre>
+<p>And finally, <code>doit</code> can be forced to execute all tasks with:</p>
+<pre><code>$ doit --always-execute</code></pre>
+<p>or an individual task with:</p>
+<pre><code>$ doit --always-execute build_post_indices</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=465ed7cd">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="References">References<a class="anchor-link" href="#References">¶</a></h2>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=9574f334">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<ol>
+<li><a href="https://pydoit.org/">doit documentation</a></li>
+<li><a href="https://pydoit.org/tasks.html">doit — task definition and basics</a></li>
+<li><a href="https://pydoit.org/dependencies.html">doit — dependencies and targets</a></li>
+<li><a href="https://pydoit.org/cmd-run.html">doit — command line interface</a></li>
+<li><a href="https://github.com/jmbejara">Jeremy Bejarano on GitHub</a></li>
+</ol>
 </div>
 </div>
 </div>

@@ -1,111 +1,92 @@
-# Automating Execution of Jupyter Notebook Files, Python Scripts, and Hugo Static Site Generation
+## Post Updates
+
+Update 11/16/2026: Converted this post from a template-driven post to a notebook-driven one, so the code blocks are now rendered straight from `dodo.py` when the notebook runs rather than injected as snippets. Reordered the walkthrough to match the current task order, in which the tasks that write into `static/` run before `hugo`, and removed the advice to run `doit` twice for a new post. Added the complete `settings.py`.
+
+Update 8/6/2026: Brought the walkthrough back in line with the current `dodo.py`. Added the Markdown export and cell tag removal, the `frontmatter.md` branch of `task_build_post_indices`, and the `task_copy_projects_research_exports` task. Corrected the notebook exports and the Schwab callback to write into `static/` rather than `public/`, and noted that `task_deploy_site` is no longer active. Added sections on how `doit` works and on the shape of the pipeline, and every code block below is now extracted from `dodo.py` at build time rather than pasted in by hand.
+
+## Introduction
+
+In this post, I'll cover the implementation of [doit](https://pydoit.org/) to automate the execution of Jupyter notebook files, Python scripts, and building the Hugo static site. Many of the concepts covered below were introduced in [FINM 32900 - Full-Stack Quantitative Finance](https://finmath.uchicago.edu/curriculum/degree-concentrations/financial-computing/finm-32900/). This course emphasized the "full stack" approach, including the following:
+
+* Use of GitHub
+* Virtual environments
+* Environment variables
+* Use of various data sources (particularly WRDS)
+* Processing/cleaning data
+* GitHub actions
+* Publishing data
+* Restricting access to GitHub hosted sites
+
+The pipeline has changed a fair amount since I first published this post, so what follows reflects the current `dodo.py`.
+
+## Motivation
+
+The primary motivation for automation came from several realizations:
+
+1. Setting directory variables would avoid any issues with managing where the static files were stored locally
+2. I wanted to be able to pull updated data, execute Jupyter notebooks, and update the posts within my Hugo site without manual intervention
+3. I like to include the HTML and PDF exports of the Jupyter notebooks, which required copying the exports into the static files of the website
+4. I needed a system to build the "index.md" files that are present in each post directory, and automatically include Python code and functions (again, without copying/pasting or manual processes)
+
+## How doit Works
+
+If you have used `make`, `doit` will feel familiar: you declare tasks, you declare what each task depends on and what it produces, and the tool works out what actually needs to run. The difference is that everything is plain Python rather than a separate makefile syntax.
+
+A task is any function in `dodo.py` whose name begins with `task_`. The function returns a dictionary describing the work, and the keys that matter here are:
+
+* `actions` — what to run. Either a shell command as a string, or a Python callable.
+* `file_dep` — the files the task reads. If none of them have changed, the task is skipped.
+* `targets` — the files the task writes. If a target is missing, the task runs.
+* `task_dep` — other tasks that must run first, used when the ordering is not implied by files alone.
+* `uptodate` — a custom check that returns `True` when the task can be skipped, for cases where file timestamps are not the right signal.
+* `verbosity` — `2` lets the task's own output through to the terminal, which is what makes the print statements below visible.
+
+The one piece of `doit` behavior worth knowing before reading any further is that a task function can `yield` several dictionaries instead of returning one. Each becomes an independent sub-task with its own name and its own dependencies. That is what makes the per-post tasks possible: rather than one task that loops over every post directory, there is one sub-task *per* post directory, so a change to a single notebook only re-runs that notebook.
+
+## The Pipeline
+
+The tasks below run in this order, each one depending on the last:
+
+1. `config` — create the content, pages, posts, and public directories if they don't exist
+2. `list_posts_subdirs` — enumerate the post directories
+3. `run_post_notebooks` — execute any notebook whose contents have changed
+4. `export_post_notebooks` — convert each notebook to HTML, PDF, and Markdown
+5. `build_post_indices` — assemble the `index.md` for each post
+6. `copy_notebook_exports` — copy the notebook HTML exports into `static/posts/<slug>/`
+7. `copy_projects_research_exports` — copy the research HTML into `static/projects-research/`
+8. `create_schwab_callback` — write the Schwab OAuth callback page
+9. `clean_public` — delete the previous Hugo output
+10. `build_site` — run `hugo`
 
 ## Python Imports
 
 
 ```python
-# Standard Library
-import datetime
-import io
-import os
-import random
+import re
 import sys
-import warnings
 
-from datetime import datetime, timedelta
 from IPython.display import Markdown, display
 from pathlib import Path
 
-# Data Handling
-import numpy as np
-import pandas as pd
+src_directory = str(Path.cwd().parents[2] / "src")
+if src_directory not in sys.path:
+    sys.path.append(src_directory)
 
-# Data Visualization
-import matplotlib.dates as mdates
-import matplotlib.pyplot as plt
-import matplotlib.ticker as mtick
-import seaborn as sns
-from matplotlib.ticker import FormatStrFormatter, FuncFormatter, MultipleLocator
-
-# Data Sources
-import yfinance as yf
-
-# Statistical Analysis
-import statsmodels.api as sm
-
-# Machine Learning
-from sklearn.decomposition import PCA
-from sklearn.preprocessing import StandardScaler
-
-# Suppress warnings
-warnings.filterwarnings("ignore")
-```
-
-## Add Directories To Path
-
-
-```python
-# Add the source subdirectory to the system path to allow import config from settings.py
-current_directory = Path(os.getcwd())
-website_base_directory = current_directory.parent.parent.parent
-src_directory = website_base_directory / "src"
-sys.path.append(str(src_directory)) if str(src_directory) not in sys.path else None
-
-# Import settings.py
 from settings import config
 
-# Add configured directories from config to path
-SOURCE_DIR = config("SOURCE_DIR")
-sys.path.append(str(Path(SOURCE_DIR))) if str(Path(SOURCE_DIR)) not in sys.path else None
-
-# Add other configured directories
 BASE_DIR = config("BASE_DIR")
-CONTENT_DIR = config("CONTENT_DIR")
-POSTS_DIR = config("POSTS_DIR")
-PAGES_DIR = config("PAGES_DIR")
-PUBLIC_DIR = config("PUBLIC_DIR")
-SOURCE_DIR = config("SOURCE_DIR")
 DATA_DIR = config("DATA_DIR")
-DATA_MANUAL_DIR = config("DATA_MANUAL_DIR")
-
-# Print system path
-for i, path in enumerate(sys.path):
-    print(f"{i}: {path}")
+SOURCE_DIR = config("SOURCE_DIR")
 ```
-
-    0: /usr/lib/python313.zip
-    1: /usr/lib/python3.13
-    2: /usr/lib/python3.13/lib-dynload
-    3: 
-    4: /home/jared/python-virtual-envs/general-venv-p313/lib/python3.13/site-packages
-    5: /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/src
-
-
-## Track Index Dependencies
-
-
-```python
-# Create file to track markdown dependencies
-dep_file = Path("index_dep.txt")
-dep_file.write_text("")
-```
-
-
-
-
-    0
-
-
 
 ## Python Functions
 
+The notebook behind this post needs only one function. `extract_python_source` returns a verbatim slice of a Python source file, addressed either by the name of a top-level function or by the banner comment that opens a section. A second small helper wraps that slice in a code fence so it renders as a code block in the post.
+
 
 ```python
-from export_track_md_deps import export_track_md_deps
 from extract_python_source import extract_python_source
 ```
-
-## dodo.py Functions
 
 
 ```python
@@ -113,78 +94,31 @@ from extract_python_source import extract_python_source
 # these files when the notebook runs, so the post cannot drift from the source.
 DODO_PY = Path(BASE_DIR) / "dodo.py"
 SETTINGS_PY = Path(SOURCE_DIR) / "settings.py"
+
+
+def show_source(code: str) -> None:
+    """Render a string of Python source as a python code block."""
+    # Hugo expands shortcodes even inside code fences, so escape any that appear
+    # in the source to have them rendered literally
+    code = re.sub(r"\{\{<\s*(.*?)\s*>\}\}", r"{{</* \1 */>}}", code)
+    # Use a fence longer than any backtick run inside the source
+    longest = max((len(run) for run in re.findall(r"`+", code)), default=0)
+    fence = "`" * max(3, longest + 1)
+    display(Markdown(f"{fence}python\n{code}\n{fence}"))
 ```
+
+## dodo.py
+
+The `dodo.py` file in the primary directory is referenced by `doit` and includes all imports, functions, environment variables, etc. as required to execute the desired code. My `dodo.py` is broken down as follows:
+
+Every code block in this section is sliced out of the live `dodo.py` when the notebook backing this post runs, using the `extract_python_source` helper above, which addresses each task by name and each opening section by its banner comment. This started as a correction: I had pasted the code in by hand, then changed `dodo.py` repeatedly without coming back to update the post, and it drifted badly. Extracting the code means a renamed task now fails the build with a `LookupError` instead of quietly leaving a stale listing here.
+
+### Imports
+
+The initial imports are as follows:
 
 
 ```python
-# The opening sections of dodo.py, addressed by their banner comments.
-for md_filename, section in [
-    ("01_Imports.md", "Import Libraries"),
-    ("02_Print_Green.md", "Slurm Configuration"),
-    ("03_Directory_Variables.md", "Set directory variables"),
-    ("04_Helper_Functions.md", "Helper functions"),
-]:
-    export_track_md_deps(
-        dep_file=dep_file,
-        md_filename=md_filename,
-        content=extract_python_source(DODO_PY, section=section, include_banner=True),
-        output_type="python",
-    )
-```
-
-    ✅ Exported and tracked: 01_Imports.md
-    ✅ Exported and tracked: 02_Print_Green.md
-    ✅ Exported and tracked: 03_Directory_Variables.md
-    ✅ Exported and tracked: 04_Helper_Functions.md
-
-
-
-```python
-# One code block per task, addressed by name so that reordering or reformatting
-# dodo.py cannot break the extraction. Renaming a task raises LookupError here
-# rather than silently leaving a stale code block in the post.
-TASKS = [
-    "task_config",
-    "task_list_posts_subdirs",
-    "task_run_post_notebooks",
-    "task_export_post_notebooks",
-    "task_build_post_indices",
-    "task_clean_public",
-    "task_build_site",
-    "task_copy_notebook_exports",
-    "task_copy_projects_research_exports",
-    "task_create_schwab_callback",
-    "task_deploy_site",
-]
-
-for i, task in enumerate(TASKS, start=5):
-    export_track_md_deps(
-        dep_file=dep_file,
-        md_filename=f"{i:02d}_{task}.md",
-        content=extract_python_source(DODO_PY, name=task),
-        output_type="python",
-    )
-```
-
-    ✅ Exported and tracked: 05_task_config.md
-    ✅ Exported and tracked: 06_task_list_posts_subdirs.md
-    ✅ Exported and tracked: 07_task_run_post_notebooks.md
-    ✅ Exported and tracked: 08_task_export_post_notebooks.md
-    ✅ Exported and tracked: 09_task_build_post_indices.md
-    ✅ Exported and tracked: 10_task_clean_public.md
-    ✅ Exported and tracked: 11_task_build_site.md
-    ✅ Exported and tracked: 12_task_copy_notebook_exports.md
-    ✅ Exported and tracked: 13_task_copy_projects_research_exports.md
-    ✅ Exported and tracked: 14_task_create_schwab_callback.md
-    ✅ Exported and tracked: 15_task_deploy_site.md
-
-
-## Complete dodo.py File
-
-
-```python
-"""Execute with `doit` in the terminal."""
-
 #######################################
 ## Import Libraries
 #######################################
@@ -220,7 +154,21 @@ from pathlib import Path
 
 from doit.reporter import ConsoleReporter
 from settings import config
+```
 
+
+This first adds the `/src/` subdirectory to the path (required later on), and then imports any other required modules. I prefer to sort all imports alphabetically for easy reference and readability.
+
+The comment block at the end, along with the `doit.reporter` and `settings` imports, belongs to the custom reporter covered in the next section. That code came from the UChicago FINM 32900 course, and the credit to [Jeremy Bejarano](https://github.com/jmbejara) is kept inline so it travels with the code.
+
+### Print PyDoit Text in Green
+
+Next, I use the following code to help differentiate the various outputs in the terminal when executing `doit`. `GreenReporter` subclasses the default console reporter and wraps each task line in green, so the task names stand out from whatever the tasks themselves write to stdout and stderr.
+
+This section also sets `DOIT_CONFIG`, which selects the SQLite backend and the location of the dependency database. The `SLURM_JOB_ID` check drops the colored reporter when running under a Slurm scheduler, where the escape codes would only clutter the job log:
+
+
+```python
 #######################################
 ## Slurm Configuration
 #######################################
@@ -257,7 +205,15 @@ else:
         "dep_file": "./.doit-db.sqlite"
     }
 init(autoreset=True)
+```
 
+
+### Set Directory Variables
+
+Next, I establish the variables that reference some of the more important directories and subdirectories in the project:
+
+
+```python
 #######################################
 ## Set directory variables
 #######################################
@@ -271,7 +227,17 @@ STATIC_DIR = config("STATIC_DIR")
 SOURCE_DIR = config("SOURCE_DIR")
 DATA_DIR = config("DATA_DIR")
 DATA_MANUAL_DIR = config("DATA_MANUAL_DIR")
+```
 
+
+These directory variables are set from the `settings.py` file in the `/src/` directory. Setting these directory variables allows me to reference them at any point later on in the `dodo.py` file.
+
+### Helper Functions
+
+The following are several helper functions that are referenced in the tasks. These are somewhat self explanatory, and are used by the task functions in the next section below:
+
+
+```python
 #######################################
 ## Helper functions
 #######################################
@@ -331,11 +297,17 @@ def clean_notebook_md_files(subdir, notebook_name):
         print(f"🧹 Removed {files_dir}")
     else:
         print(f"✅ No _files directory to remove for {notebook_name}")
+```
 
-#######################################
-## PyDoit tasks
-#######################################
 
+### Tasks
+
+Next, we will look at the individual tasks that are being executed by `doit`.
+
+The config task creates the base directories for the Hugo site:
+
+
+```python
 def task_config():
     """Create empty directories for content, page, post, and public if they don't exist"""
     return {
@@ -345,8 +317,13 @@ def task_config():
         "verbosity": 2,
         "clean": [],  # Don't clean these files by default.
     }
+```
 
 
+The `task_list_posts_subdirs` function is not strictly necessary. It was the starting point when I began building the `dodo.py` file, and I have kept it because the printed list of post directories is a useful sanity check at the top of every run:
+
+
+```python
 def task_list_posts_subdirs():
     """Create a list of the subdirectories of the posts directory"""
     return {
@@ -356,7 +333,18 @@ def task_list_posts_subdirs():
         "verbosity": 2,
         "clean": [],  # Don't clean these files by default.
     }
+```
 
+
+The `task_run_post_notebooks` function performs the following actions:
+
+1. Finds all of the "post" subdirectories
+2. In each "post" directory, it executes the jupyter notebook file (if found) that has the same name as the post
+3. The hash of the code and markdown cells in the notebook is also checked, and if the hash has not changed since the last run, then it skips executing the notebook
+4. After the notebook is executed (or not), the log is updated with the date and action
+
+
+```python
 def task_run_post_notebooks():
     """Execute notebooks that match their subdirectory names and only when code or markdown content has changed"""
     for subdir in POSTS_DIR.iterdir():
@@ -420,7 +408,17 @@ def task_run_post_notebooks():
             "uptodate": [source_has_changed],
             "verbosity": 2,
         }
+```
 
+
+Next, the `task_export_post_notebooks` function exports the executed jupyter notebook to HTML, PDF, and Markdown formats. The HTML and PDF exports are what get linked at the bottom of each post; the Markdown export is what becomes the body of the post itself (see `task_build_post_indices` below).
+
+All three exports pass through `TagRemovePreprocessor`. Any cell tagged `remove_input` has its source stripped from the export while its output is kept. I use this for cells that build a sentence of narrative prose around a computed figure, where the number belongs in the post but the f-string that produced it does not. It is also how the code blocks in this post are produced: each one is the output of a tagged cell that calls `extract_python_source`.
+
+The two cleanup helpers run in between: `clean_notebook_md_files` clears out the `_files` directory from any previous Markdown export before the new one is written, and `clean_pdf_export_pngs` removes the temporary images nbconvert leaves behind after the PDF export.
+
+
+```python
 def task_export_post_notebooks():
     """Export executed notebooks to HTML, PDF, and Markdown and clean temp PNGs"""
     for subdir in POSTS_DIR.iterdir():
@@ -457,7 +455,18 @@ def task_export_post_notebooks():
             "verbosity": 2,
             "clean": [],  # Don't clean these files by default.
         }
+```
 
+
+The `task_build_post_indices` function builds the `index.md` file within each "post" directory. There are two ways a post can be assembled, and the task branches on whichever marker file it finds in the directory:
+
+* **Template-driven posts** have an `index_temp.md` file. This is a hand-written template containing the Hugo front matter, the prose, and a set of `<!-- INSERT_<name>_HERE -->` placeholder comments. Alongside it, an `index_dep.txt` file lists the markdown snippets that fill those placeholders. `build_index.py` does the substitution.
+* **Notebook-driven posts** have a `frontmatter.md` file, which holds nothing but the Hugo front matter. The body of the post is the Markdown export of the notebook produced by `task_export_post_notebooks` above, and the two are simply concatenated.
+
+Notebook-driven posts are what I use for most writing now, since it means the post and the analysis are the same file and cannot fall out of sync. The template-driven branch is still in `dodo.py` because a handful of older posts still use it, but I am converting those as I revisit them — this post was one of them.
+
+
+```python
 def task_build_post_indices():
     for subdir in POSTS_DIR.iterdir():
         """Run build_index.py in each post subdirectory to generate index.md."""
@@ -493,7 +502,7 @@ def task_build_post_indices():
 
             def build_index(frontmatter=frontmatter_path, nb_md=nb_md_path, index=index_path):
                 content = frontmatter.read_text().rstrip() + "\n\n" + nb_md.read_text().lstrip()
-                content = content.rstrip() + "\n\n## Code\n\n{{< post-files >}}\n"
+                content = content.rstrip() + "\n\n## Code\n\n{{</* post-files */>}}\n"
                 index.write_text(content)
 
             yield {
@@ -505,7 +514,44 @@ def task_build_post_indices():
                 "verbosity": 2,
                 "clean": [],  # Don't clean these files by default.
             }
+```
 
+
+Note that the notebook-driven branch appends a `## Code` heading and a `post-files` shortcode to the end of every generated `index.md`. That shortcode is what renders the links to the `.ipynb`, `.html`, and `.pdf` exports at the bottom of each post, and it builds those links from the `slug` in the front matter — so the slug has to match the actual filenames in the post directory.
+
+The two branches are not mutually exclusive in the code, so a directory containing both an `index_temp.md` and a `frontmatter.md` would yield two tasks writing the same `index.md`. In practice each post uses one or the other.
+
+For the template-driven branch, the dependencies are established within the jupyter notebook for each post, so `index_dep.txt` is rewritten every time the notebook is executed. Here is an example of the file being created and then appended to by the [`export_track_md_deps`](/posts/reusable-extensible-python-functions-financial-data-analysis/#export_track_md_deps) function:
+
+```python
+# Create file to track markdown dependencies
+dep_file = Path("index_dep.txt")
+dep_file.write_text("")
+
+# Copy this <!-- INSERT_01_VIX_Stats_By_Year_HERE --> to index_temp.md
+export_track_md_deps(dep_file=dep_file, md_filename="01_VIX_Stats_By_Year.md", content=vix_stats_by_year.to_markdown(floatfmt=".2f"))
+
+# Copy this <!-- INSERT_02_VVIX_DF_Info_HERE --> to index_temp.md
+export_track_md_deps(dep_file=dep_file, md_filename="02_VVIX_DF_Info.md", content=df_info_markdown(vix))
+
+# Copy this <!-- INSERT_11_Net_Profit_Percent_HERE --> to index_temp.md
+export_track_md_deps(dep_file=dep_file, md_filename="11_Net_Profit_Percent.md", content=net_profit_percent_str)
+```
+
+The `task_copy_notebook_exports` function copies the HTML exports generated above into `static/posts/<slug>/`, where Hugo will pick them up as static assets.
+
+The reason for the extra copy is that the exports live next to the content they were generated from, inside each post directory. Hugo would otherwise treat those `.html` files as pages in their own right, so my `hugo.toml` sets:
+
+```toml
+ignoreFiles = ['\.html$']
+```
+
+That keeps the exports from being rendered as pages, but it also means they never reach the built site on their own — hence copying them into `static/`. (As of Hugo v0.158+, `security.allowContent` blocks `text/html` content as well.)
+
+The ordering matters here. `hugo` copies `static/` into `public/` as part of the build, so this task and the two that follow it have to finish before `task_build_site` runs. An earlier version of this pipeline ran them *after* the build, which meant a brand new notebook export did not appear on the site until the next run.
+
+
+```python
 def task_copy_notebook_exports():
     """Copy notebook HTML exports into the Hugo static/posts/<slug>/ folders"""
     for subdir in POSTS_DIR.iterdir():
@@ -555,7 +601,13 @@ def task_copy_notebook_exports():
                 "verbosity": 2,
                 "clean": [],  # Don't clean these files by default.
             }
+```
 
+
+The `task_copy_projects_research_exports` function does the same thing for the HTML files that back the projects and research page. Those are not notebook exports tied to a post, so they get copied wholesale from the page directory into `static/projects-research/`.
+
+
+```python
 def task_copy_projects_research_exports():
     """Copy all HTML files from the projects-research page to the Hugo static/ folder"""
     src_dir = PAGES_DIR / "projects-research"
@@ -580,7 +632,13 @@ def task_copy_projects_research_exports():
         "verbosity": 2,
         "clean": [],  # Don't clean these files by default.
     }
+```
 
+
+The `task_create_schwab_callback` function creates a simple HTML file that will read the authorization code when using OAuth with the Schwab API.
+
+
+```python
 def task_create_schwab_callback():
     """Create a Schwab callback URL by creating /static/schwab_callback/index.html and placing the html code in it"""
     def create_callback():
@@ -609,7 +667,13 @@ def task_create_schwab_callback():
         "verbosity": 2,
         "clean": [],  # Don't clean these files by default.
     }
+```
 
+
+The `task_clean_public` function removes the public directory within the static site. This is necessary to clean out any stale files or directories left over from a previous build. It depends on `create_schwab_callback`, the last of the tasks that write into `static/`, so everything Hugo needs is in place before the old output is thrown away.
+
+
+```python
 def task_clean_public():
     """Remove the Hugo public directory before rebuilding the site."""
     def remove_public():
@@ -624,7 +688,13 @@ def task_clean_public():
         "verbosity": 2,
         "clean": [],  # Don't clean these files by default.
     }
+```
 
+
+The `task_build_site` function builds the Hugo static site. It runs last, for the reason given above.
+
+
+```python
 def task_build_site():
     """Build the Hugo static site.
 
@@ -638,7 +708,13 @@ def task_build_site():
         "verbosity": 2,
         "clean": [],  # Don't clean these files by default.
     }
+```
 
+
+There is one more task in the file, `task_deploy_site`, which prompts for a commit message, stages and commits everything, and pushes to GitHub. **It is currently commented out** — I do my commits and pushes manually — but I am leaving it in the file for reference:
+
+
+```python
 # def task_deploy_site():
 #     """Prompt for a commit message and push to GitHub"""
 #     def commit_and_push():
@@ -664,10 +740,16 @@ def task_build_site():
 ```
 
 
-## Complete settings.py File
+As (likely) expected, a good portion of the above code was generated by ChatGPT - somewhere ~ 50%-75%. The balance was generated by myself or modified using the base code provided. Importantly, the general idea of automating the entire process within Hugo and processing the post subdirectories is original (as far as I know).
+
+Taken together, the sections above are the whole of `dodo.py`. The complete `settings.py` file follows.
+
+## settings.py
+
+The `settings.py` file in the `/src/` directory is where the directory variables used by `dodo.py` are defined. It builds a dictionary of default paths relative to the repository root, merges in any values from the `.env` file, and exposes the result through `config()`:
 
 
-```python
+````python
 """
 Load project configurations from .env files or from the command line.
 
@@ -756,6 +838,7 @@ defaults = {
     "SOURCE_DIR": if_relative_make_abs(BASE_DIR / "src"),
     "DATA_DIR": if_relative_make_abs(WEBSITES_DIR / "Data"),
     "DATA_MANUAL_DIR": if_relative_make_abs(WEBSITES_DIR / "Data_Manual"),
+    "BACKTESTS_DIR": if_relative_make_abs(WEBSITES_DIR / "Backtests"),
     "OS_TYPE": get_os(),
 }
 
@@ -797,13 +880,42 @@ def config(
 def create_directories():
     config("DATA_DIR").mkdir(parents=True, exist_ok=True)
     config("DATA_MANUAL_DIR").mkdir(parents=True, exist_ok=True)
+    config("BACKTESTS_DIR").mkdir(parents=True, exist_ok=True)
 
 
 if __name__ == "__main__":
     create_directories()
-```
+````
 
 
+## Executing doit
 
+To execute `doit`, simply run:
 
+    $ doit
 
+in the terminal after changing to the high level directory.
+
+Alternatively, you can list the individual tasks with:
+
+    $ doit list
+
+and then execute individually, such as:
+
+    $ doit build_post_indices
+
+And finally, `doit` can be forced to execute all tasks with:
+
+    $ doit --always-execute
+
+or an individual task with:
+
+    $ doit --always-execute build_post_indices
+
+## References
+
+1. [doit documentation](https://pydoit.org/)
+2. [doit — task definition and basics](https://pydoit.org/tasks.html)
+3. [doit — dependencies and targets](https://pydoit.org/dependencies.html)
+4. [doit — command line interface](https://pydoit.org/cmd-run.html)
+5. [Jeremy Bejarano on GitHub](https://github.com/jmbejara)
