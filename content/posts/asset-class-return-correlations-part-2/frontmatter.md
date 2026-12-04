@@ -1,5 +1,5 @@
 ---
-title: Asset Class Return Correlations - Part 2
+title: "Asset Class Return Correlations, Part 2: Total Correlation Metric"
 description: Building a total correlation metric from rolling correlations, and using it as a market timing signal in a trading strategy.
 summary: Building a total correlation metric from rolling correlations, and using it as a market timing signal in a trading strategy.
 slug: asset-class-return-correlations-part-2

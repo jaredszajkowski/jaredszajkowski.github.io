@@ -6,9 +6,9 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.19.6
+#       jupytext_version: 1.19.7
 #   kernelspec:
-#     display_name: jaredszajkowski-github-io (3.14.9)
+#     display_name: jaredszajkowski-github-io (3.14.10)
 #     language: python
 #     name: python3
 # ---
@@ -29,31 +29,21 @@
 #  ## Python Imports
 
 # %%
-import os
+import numpy as np
+import pandas as pd
 import sys
-import warnings
 
+from IPython.display import Markdown, display
 from itertools import combinations, count
 from pathlib import Path
 
-# Data Handling
-import numpy as np
-import pandas as pd
-
-# Display
-from IPython.display import Markdown, display
-
-# Suppress warnings
-warnings.filterwarnings("ignore")
-
-# Add src/ to the path so settings.py and the helper modules can be imported
 src_directory = str(Path.cwd().parents[2] / "src")
 if src_directory not in sys.path:
     sys.path.append(src_directory)
 
 from settings import config
 
-DATA_DIR = config("DATA_DIR")  # keep only the directories this post uses
+DATA_DIR = config("DATA_DIR")
 
 # %% [markdown]
 # ## Python Functions
@@ -149,7 +139,7 @@ for ticker in etf_tickers + leveraged_tickers:
         ticker=ticker,
         source="Yahoo_Finance",
         asset_class="Exchange_Traded_Funds",
-        timeframe="Daily",
+        timeframe="day",
         file_format="pickle",
     )
 
@@ -172,14 +162,16 @@ for ticker in etf_tickers + leveraged_tickers:
     data[f"{ticker}_Daily_Return"] = data[f"{ticker}_Adj_Close"].pct_change()
 
     # Concatenate the data for this ticker with the main fund_data DataFrame
-    fund_data = pd.concat([fund_data, data], axis=1)
+    fund_data = pd.concat([fund_data, data], axis=1, sort=False)
 
 display(Markdown(f"Table {next(table_number)}: Fund Data"))
 display(fund_data)
 
 # %%
 for ticker in etf_tickers + leveraged_tickers:
-    print(f"First date for {ticker}: {fund_data[f'{ticker}_Daily_Return'].first_valid_index()}")
+    print(
+        f"First date for {ticker}: {fund_data[f'{ticker}_Daily_Return'].first_valid_index()}"
+    )
 
 # %%
 # Keep only the daily return columns for the ETFs used in the correlations
@@ -242,9 +234,7 @@ for ticker1, ticker2 in pairs:
                 .corr(temp_df[f"{ticker2}_Daily_Return"])
             )
 
-            rolling_corr_results[
-                f"{ticker1}_{ticker2}_{window_name}"
-            ] = rolling_corr
+            rolling_corr_results[f"{ticker1}_{ticker2}_{window_name}"] = rolling_corr
             rolling_corr_results_df = pd.concat(
                 [
                     rolling_corr_results_df,
@@ -272,7 +262,15 @@ display(rolling_corr_results_df)
 # %%
 # Calculate total rolling correlation for each window
 for window, days in rolling_windows.items():
-    rolling_corr_results_df[f"total_rolling_correlation_{window}"] = rolling_corr_results_df[[col for col in rolling_corr_results_df.columns if col.endswith(f"_{window}")]].sum(axis=1) / len([col for col in rolling_corr_results_df.columns if col.endswith(f"_{window}")])
+    rolling_corr_results_df[
+        f"total_rolling_correlation_{window}"
+    ] = rolling_corr_results_df[
+        [col for col in rolling_corr_results_df.columns if col.endswith(f"_{window}")]
+    ].sum(
+        axis=1
+    ) / len(
+        [col for col in rolling_corr_results_df.columns if col.endswith(f"_{window}")]
+    )
 
 # Reset any 0.00 values to NaN
 rolling_corr_results_df.replace(0.00, np.nan, inplace=True)
@@ -319,9 +317,7 @@ return_windows = {
 # %%
 # Merge daily returns in for the ETFs
 total_rolling_corr_with_returns = rolling_corr_results_df.merge(
-    fund_data_daily_returns_all[
-        [f"{ft}_Daily_Return" for ft in tickers]
-    ].dropna(),
+    fund_data_daily_returns_all[[f"{ft}_Daily_Return" for ft in tickers]].dropna(),
     left_index=True,
     right_index=True,
     how="left",
@@ -335,11 +331,17 @@ for rw in return_windows.keys():
             .rolling(window=return_windows[rw])
             .apply(lambda x: (1 + x).prod() - 1, raw=True)
         )
-        total_rolling_corr_with_returns[f"{ft}_Daily_Return_fwd_{rw}_CRR"] = total_rolling_corr_with_returns[
-            f"{ft}_Daily_Return_{rw}_CRR"
-        ].shift(-return_windows[rw])
+        total_rolling_corr_with_returns[f"{ft}_Daily_Return_fwd_{rw}_CRR"] = (
+            total_rolling_corr_with_returns[f"{ft}_Daily_Return_{rw}_CRR"].shift(
+                -return_windows[rw]
+            )
+        )
 
-display(Markdown(f"Table {next(table_number)}: Total Rolling Correlations With Forward Returns"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: Total Rolling Correlations With Forward Returns"
+    )
+)
 display(total_rolling_corr_with_returns)
 
 # %% [markdown]
@@ -362,7 +364,8 @@ for window in analysis_windows:
     bucket = pd.qcut(df[col], 10, labels=decile_labels)
     ranges = df[col].groupby(bucket, observed=True).agg(["min", "max"])
     row_labels = ["Baseline (all days)"] + [
-        f"{d} ({ranges.loc[d, 'min']:.2f} to {ranges.loc[d, 'max']:.2f})" for d in decile_labels
+        f"{d} ({ranges.loc[d, 'min']:.2f} to {ranges.loc[d, 'max']:.2f})"
+        for d in decile_labels
     ]
 
     pct_positive = {}
@@ -372,8 +375,12 @@ for window in analysis_windows:
             fwd = df[f"{ft}_Daily_Return_fwd_{rw}_CRR"]
             valid = fwd.notna()
             fwd, b = fwd[valid], bucket[valid]
-            pct_positive[(rw, ft)] = [(fwd > 0).mean() * 100] + list(fwd.gt(0).groupby(b, observed=True).mean() * 100)
-            mean_return[(rw, ft)] = [fwd.mean() * 100] + list(fwd.groupby(b, observed=True).mean() * 100)
+            pct_positive[(rw, ft)] = [(fwd > 0).mean() * 100] + list(
+                fwd.gt(0).groupby(b, observed=True).mean() * 100
+            )
+            mean_return[(rw, ft)] = [fwd.mean() * 100] + list(
+                fwd.groupby(b, observed=True).mean() * 100
+            )
 
     decile_summary[window] = {
         "pct_positive": pd.DataFrame(pct_positive, index=row_labels),
@@ -382,9 +389,17 @@ for window in analysis_windows:
 
 # %%
 for window in analysis_windows:
-    display(Markdown(f"Table {next(table_number)}: Percentage of Positive Future Returns by {window} Total Rolling Correlation Decile"))
+    display(
+        Markdown(
+            f"Table {next(table_number)}: Percentage of Positive Future Returns by {window} Total Rolling Correlation Decile"
+        )
+    )
     display(decile_summary[window]["pct_positive"])
-    display(Markdown(f"Table {next(table_number)}: Mean Future Return (%) by {window} Total Rolling Correlation Decile"))
+    display(
+        Markdown(
+            f"Table {next(table_number)}: Mean Future Return (%) by {window} Total Rolling Correlation Decile"
+        )
+    )
     display(decile_summary[window]["mean_return"])
 
 # %% [markdown]
@@ -439,19 +454,34 @@ for window in analysis_windows:
 
 # %%
 # Assign each day to a correlation decile and record each decile's range
-bucket = pd.qcut(total_rolling_corr_with_returns.dropna(subset=["total_rolling_correlation_2w"])["total_rolling_correlation_2w"], 10, labels=decile_labels)
+bucket = pd.qcut(
+    total_rolling_corr_with_returns.dropna(subset=["total_rolling_correlation_2w"])[
+        "total_rolling_correlation_2w"
+    ],
+    10,
+    labels=decile_labels,
+)
 
 # Merge the decile bucket back into the original DataFrame
-total_rolling_corr_with_returns = total_rolling_corr_with_returns.dropna(subset=["total_rolling_correlation_2w"])
+total_rolling_corr_with_returns = total_rolling_corr_with_returns.dropna(
+    subset=["total_rolling_correlation_2w"]
+)
 total_rolling_corr_with_returns["total_rolling_correlation_2w_decile"] = bucket
 
-display(Markdown(f"Table {next(table_number)}: Total Rolling Correlations With 2w Decile Assignments"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: Total Rolling Correlations With 2w Decile Assignments"
+    )
+)
 display(total_rolling_corr_with_returns)
 
 # %%
 for ticker in tickers:
     plot_scatter(
-        df=total_rolling_corr_with_returns[total_rolling_corr_with_returns["total_rolling_correlation_2w_decile"] == "D10"],
+        df=total_rolling_corr_with_returns[
+            total_rolling_corr_with_returns["total_rolling_correlation_2w_decile"]
+            == "D10"
+        ],
         x_plot_column="total_rolling_correlation_2w",
         y_plot_columns=[f"{ticker}_Daily_Return_fwd_3m_CRR"],
         title=f"Figure {next(figure_number)}: {ticker} 3 Month Future Returns vs 2 Week Total Rolling Correlation in Decile 10",
@@ -474,7 +504,10 @@ for ticker in tickers:
     )
 
     plot_histogram(
-        df=total_rolling_corr_with_returns[total_rolling_corr_with_returns["total_rolling_correlation_2w_decile"] == "D10"],
+        df=total_rolling_corr_with_returns[
+            total_rolling_corr_with_returns["total_rolling_correlation_2w_decile"]
+            == "D10"
+        ],
         plot_columns=[f"{ticker}_Daily_Return_fwd_3m_CRR"],
         title=f"Figure {next(figure_number)}: {ticker} Distribution of Future 3 Month Cumulative Rolling Returns from 2 Week Total Rolling Correlation in Decile 10",
         x_label="Future 3 Month Cumulative Rolling Return",
@@ -519,9 +552,9 @@ hold_days = return_windows["3m"]  # 63 trading days
 
 # Returns stay NaN before a fund's inception date (SAA starts after the first signals), so that those
 # days and trades are left out of that fund's statistics rather than being counted as flat.
-strategy_df = total_rolling_corr_with_returns[["total_rolling_correlation_2w", signal_column]].join(
-    fund_data[[f"{ticker}_Daily_Return" for ticker in strategy_tickers]]
-)
+strategy_df = total_rolling_corr_with_returns[
+    ["total_rolling_correlation_2w", signal_column]
+].join(fund_data[[f"{ticker}_Daily_Return" for ticker in strategy_tickers]])
 strategy_df["Signal"] = strategy_df[signal_column] == signal_decile
 
 # Walk forward through the days. A signal at the close of day i opens a position at that close,
@@ -533,7 +566,9 @@ position = np.zeros(len(strategy_df))
 trades = []
 
 i = 0
-while i < len(strategy_df) - 1:  # A signal on the last day has no following days to trade
+while (
+    i < len(strategy_df) - 1
+):  # A signal on the last day has no following days to trade
     if not signals[i]:
         i += 1
         continue
@@ -545,26 +580,35 @@ while i < len(strategy_df) - 1:  # A signal on the last day has no following day
     trade = {
         "Entry Date": strategy_df.index[entry_idx],
         "Exit Date": strategy_df.index[exit_idx],
-        "Entry Correlation": strategy_df["total_rolling_correlation_2w"].iloc[entry_idx],
+        "Entry Correlation": strategy_df["total_rolling_correlation_2w"].iloc[
+            entry_idx
+        ],
         "Days Held": exit_idx - entry_idx,
-        "Open": exit_idx - entry_idx < hold_days,  # True if the data ends before the hold period does
+        "Open": exit_idx - entry_idx
+        < hold_days,  # True if the data ends before the hold period does
     }
     for ticker in strategy_tickers:
         daily_returns = strategy_df[f"{ticker}_Daily_Return"].to_numpy()
-        trade[f"{ticker} Return"] = np.prod(1 + daily_returns[entry_idx + 1 : exit_idx + 1]) - 1
+        trade[f"{ticker} Return"] = (
+            np.prod(1 + daily_returns[entry_idx + 1 : exit_idx + 1]) - 1
+        )
     trades.append(trade)
 
     i = exit_idx
 
 strategy_df["Position"] = position
 for ticker in strategy_tickers:
-    strategy_df[f"{ticker}_Strategy_Return"] = strategy_df["Position"] * strategy_df[f"{ticker}_Daily_Return"]
+    strategy_df[f"{ticker}_Strategy_Return"] = (
+        strategy_df["Position"] * strategy_df[f"{ticker}_Daily_Return"]
+    )
 
 display(Markdown(f"Table {next(table_number)}: Days in D10 With an Open Position"))
-display(strategy_df[
-    (strategy_df["total_rolling_correlation_2w_decile"] == "D10") &
-    (strategy_df["Position"] == 1)
-])
+display(
+    strategy_df[
+        (strategy_df["total_rolling_correlation_2w_decile"] == "D10")
+        & (strategy_df["Position"] == 1)
+    ]
+)
 
 trades_df = pd.DataFrame(trades)
 display(Markdown(f"Table {next(table_number)}: Strategy Trades"))
@@ -610,7 +654,9 @@ strategy_stats = pd.concat(
     ]
 )
 
-display(Markdown(f"Table {next(table_number)}: Strategy vs Buy and Hold Summary Statistics"))
+display(
+    Markdown(f"Table {next(table_number)}: Strategy vs Buy and Hold Summary Statistics")
+)
 display(strategy_stats)
 
 # %% [markdown]
@@ -619,15 +665,24 @@ display(strategy_stats)
 # %%
 # Cumulative returns for each strategy and buy and hold
 for ticker in strategy_tickers:
-    strategy_df[f"{ticker}_Strategy_Cumulative_Return"] = (1 + strategy_df[f"{ticker}_Strategy_Return"]).cumprod() - 1
-    strategy_df[f"{ticker}_Buy_Hold_Cumulative_Return"] = (1 + strategy_df[f"{ticker}_Daily_Return"]).cumprod() - 1
+    strategy_df[f"{ticker}_Strategy_Cumulative_Return"] = (
+        1 + strategy_df[f"{ticker}_Strategy_Return"]
+    ).cumprod() - 1
+    strategy_df[f"{ticker}_Buy_Hold_Cumulative_Return"] = (
+        1 + strategy_df[f"{ticker}_Daily_Return"]
+    ).cumprod() - 1
 
-for fund_group, group_tickers in {"Unleveraged": tickers, "2x Leveraged": leveraged_tickers}.items():
+for fund_group, group_tickers in {
+    "Unleveraged": tickers,
+    "2x Leveraged": leveraged_tickers,
+}.items():
     plot_time_series(
         df=strategy_df,
         plot_start_date=None,
         plot_end_date=None,
-        plot_columns=[f"{ticker}_Strategy_Cumulative_Return" for ticker in group_tickers]
+        plot_columns=[
+            f"{ticker}_Strategy_Cumulative_Return" for ticker in group_tickers
+        ]
         + [f"{ticker}_Buy_Hold_Cumulative_Return" for ticker in group_tickers],
         title=f"Figure {next(figure_number)}: Total Rolling Correlation {signal_decile} Strategies vs Buy and Hold ({fund_group} Funds)",
         x_label="Date",
@@ -653,10 +708,17 @@ for ticker in strategy_tickers:
     strategy_equity = (1 + strategy_df[f"{ticker}_Strategy_Return"]).cumprod()
     buy_hold_equity = (1 + strategy_df[f"{ticker}_Daily_Return"]).cumprod()
 
-    strategy_df[f"{ticker}_Strategy_Drawdown"] = strategy_equity / strategy_equity.cummax() - 1
-    strategy_df[f"{ticker}_Buy_Hold_Drawdown"] = buy_hold_equity / buy_hold_equity.cummax() - 1
+    strategy_df[f"{ticker}_Strategy_Drawdown"] = (
+        strategy_equity / strategy_equity.cummax() - 1
+    )
+    strategy_df[f"{ticker}_Buy_Hold_Drawdown"] = (
+        buy_hold_equity / buy_hold_equity.cummax() - 1
+    )
 
-for fund_group, group_tickers in {"Unleveraged": tickers, "2x Leveraged": leveraged_tickers}.items():
+for fund_group, group_tickers in {
+    "Unleveraged": tickers,
+    "2x Leveraged": leveraged_tickers,
+}.items():
     plot_time_series(
         df=strategy_df,
         plot_start_date=None,
