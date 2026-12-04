@@ -1,5 +1,5 @@
 ---
-title: Asset Class Return Correlations - Part 1
+title: "Asset Class Return Correlations, Part 1: Historical and Rolling Correlations"
 description: A look at historical return correlations and rolling correlations between asset classes.
 summary: A look at historical return correlations and rolling correlations between asset classes.
 slug: asset-class-return-correlations-part-1
