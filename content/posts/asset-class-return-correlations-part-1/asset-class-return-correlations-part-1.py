@@ -6,9 +6,9 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.19.6
+#       jupytext_version: 1.19.7
 #   kernelspec:
-#     display_name: jaredszajkowski-github-io (3.14.9)
+#     display_name: jaredszajkowski-github-io (3.14.10)
 #     language: python
 #     name: python3
 # ---
@@ -29,30 +29,20 @@
 #  ## Python Imports
 
 # %%
-import os
+import pandas as pd
 import sys
-import warnings
 
+from IPython.display import Markdown, display
 from itertools import combinations, count
 from pathlib import Path
 
-# Data Handling
-import pandas as pd
-
-# Display
-from IPython.display import Markdown, display
-
-# Suppress warnings
-warnings.filterwarnings("ignore")
-
-# Add src/ to the path so settings.py and the helper modules can be imported
 src_directory = str(Path.cwd().parents[2] / "src")
 if src_directory not in sys.path:
     sys.path.append(src_directory)
 
 from settings import config
 
-DATA_DIR = config("DATA_DIR")  # keep only the directories this post uses
+DATA_DIR = config("DATA_DIR")
 
 # %% [markdown]
 # ## Python Functions
@@ -200,7 +190,7 @@ for ticker in etf_tickers:
         ticker=ticker,
         source="Yahoo_Finance",
         asset_class="Exchange_Traded_Funds",
-        timeframe="Daily",
+        timeframe="day",
         file_format="pickle",
     )
 
@@ -223,7 +213,7 @@ for ticker in etf_tickers:
     data[f"{ticker}_Daily_Return"] = data[f"{ticker}_Adj_Close"].pct_change()
 
     # Concatenate the data for this ticker with the main fund_data DataFrame
-    fund_data = pd.concat([fund_data, data], axis=1)
+    fund_data = pd.concat([fund_data, data], axis=1, sort=False)
 
 for ticker in cryptoasset_tickers:
     data = load_data(
@@ -231,7 +221,7 @@ for ticker in cryptoasset_tickers:
         ticker=ticker,
         source="Yahoo_Finance",
         asset_class="Cryptocurrencies",
-        timeframe="Daily",
+        timeframe="day",
         file_format="pickle",
     )
 
@@ -254,14 +244,16 @@ for ticker in cryptoasset_tickers:
     data[f"{ticker}_Daily_Return"] = data[f"{ticker}_Adj_Close"].pct_change()
 
     # Concatenate the data for this ticker with the main fund_data DataFrame
-    fund_data = pd.concat([fund_data, data], axis=1)
+    fund_data = pd.concat([fund_data, data], axis=1, sort=False)
 
 display(Markdown(f"Table {next(table_number)}: Fund Data"))
 display(fund_data)
 
 # %%
 for ticker in tickers_dict.keys():
-    print(f"First date for {ticker}: {fund_data[f'{ticker}_Daily_Return'].first_valid_index()}")
+    print(
+        f"First date for {ticker}: {fund_data[f'{ticker}_Daily_Return'].first_valid_index()}"
+    )
 
 # %% [markdown]
 # ### Plot Data
@@ -305,11 +297,17 @@ daily_return_columns = [f"{ticker}_Daily_Return" for ticker in tickers_dict.keys
 fund_data_daily_returns_all = fund_data[daily_return_columns]
 
 # Drop the BTC and ETH daily return columns due to the limited history
-fund_data_daily_returns_no_crypto = fund_data_daily_returns_all.drop(columns=["BTC-USD_Daily_Return", "ETH-USD_Daily_Return"])
+fund_data_daily_returns_no_crypto = fund_data_daily_returns_all.drop(
+    columns=["BTC-USD_Daily_Return", "ETH-USD_Daily_Return"]
+)
 
 # Print the shape of the fund_data_daily_returns_no_crypto DataFrame to confirm that the rows with missing data have been dropped
-print(f"Shape of fund_data_daily_returns_no_crypto: {fund_data_daily_returns_no_crypto.shape}")
-print(f"Rows to drop due to missing data: {fund_data_daily_returns_no_crypto.dropna().shape}")
+print(
+    f"Shape of fund_data_daily_returns_no_crypto: {fund_data_daily_returns_no_crypto.shape}"
+)
+print(
+    f"Rows to drop due to missing data: {fund_data_daily_returns_no_crypto.dropna().shape}"
+)
 
 # Drop the NaN values
 fund_data_daily_returns_no_crypto = fund_data_daily_returns_no_crypto.dropna()
@@ -317,7 +315,11 @@ fund_data_daily_returns_no_crypto = fund_data_daily_returns_no_crypto.dropna()
 # Calculate the correlation matrix of the daily returns
 correlation_matrix_no_crypto = fund_data_daily_returns_no_crypto.corr()
 
-display(Markdown(f"Table {next(table_number)}: Correlation Matrix of Daily Returns (Excluding BTC and ETH)"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: Correlation Matrix of Daily Returns (Excluding BTC and ETH)"
+    )
+)
 display(correlation_matrix_no_crypto)
 
 # %% [markdown]
@@ -344,7 +346,11 @@ fund_data_daily_returns = fund_data_daily_returns_all.dropna()
 # Calculate the correlation matrix of the daily returns
 correlation_matrix = fund_data_daily_returns.corr()
 
-display(Markdown(f"Table {next(table_number)}: Correlation Matrix of Daily Returns (Including BTC and ETH)"))
+display(
+    Markdown(
+        f"Table {next(table_number)}: Correlation Matrix of Daily Returns (Including BTC and ETH)"
+    )
+)
 display(correlation_matrix)
 
 # %% [markdown]
@@ -425,9 +431,7 @@ for ticker1, ticker2 in pairs:
             # print(tickers_dict[f"{ticker1}"])
             # print(tickers_dict[f"{ticker2}"])
 
-            rolling_corr_results[
-                f"{ticker1}_{ticker2}_{window_name}"
-            ] = rolling_corr
+            rolling_corr_results[f"{ticker1}_{ticker2}_{window_name}"] = rolling_corr
             rolling_corr_results_df = pd.concat(
                 [
                     rolling_corr_results_df,
@@ -450,7 +454,9 @@ for window in rolling_windows.keys():
         df=rolling_corr_results_df,
         plot_start_date=None,
         plot_end_date=None,
-        plot_columns=[col for col in rolling_corr_results_df.columns if f"{window}" in col],
+        plot_columns=[
+            col for col in rolling_corr_results_df.columns if f"{window}" in col
+        ],
         title=f"Figure {next(figure_number)}: Rolling {window} Correlation",
         x_label="Date",
         x_format="Year",
