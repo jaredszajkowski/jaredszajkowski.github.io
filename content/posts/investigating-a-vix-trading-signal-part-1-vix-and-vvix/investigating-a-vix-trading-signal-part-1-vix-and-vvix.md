@@ -1,40 +1,40 @@
-# Investigating A VIX Trading Signal
+## Post Updates
+
+Update 11/20/2026: Added the VIX/VVIX ratio and Time Between Levels sections.
+
+## Introduction
+
+From the [CBOE VIX website](https://www.cboe.com/tradable_products/vix/):
+
+> "Cboe Global Markets revolutionized investing with the creation of the Cboe Volatility Index® (VIX® Index), the first benchmark index to measure the market’s expectation of future volatility. The VIX Index is based on options of the S&P 500® Index, considered the leading indicator of the broad U.S. stock market. The VIX Index is recognized as the world’s premier gauge of U.S. equity market volatility."
+
+In this tutorial, we will investigate finding a signal to use as a basis to trade the VIX. Since this post was first published, I have added a look at the ratio of the VIX to the VVIX and an analysis of the time it takes for the VIX to move between levels.
+
+## VIX Data
+
+I don't have access to data for the VIX through [Nasdaq Data Link](https://www.nasdaq.com/nasdaq-data-link) or any other data source, but for our purposes Yahoo Finance is sufficient. Using the [yfinance](https://pypi.org/project/yfinance/) python module, we can pull what we need and quicky dump it to excel to retain it for future use.
 
 ## Python Imports
 
 
 ```python
 # Standard Library
-import datetime
-import io
+import math
 import os
-import random
 import sys
 import warnings
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 # Data Handling
 import numpy as np
 import pandas as pd
 
 # Data Visualization
-import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
-import matplotlib.ticker as mtick
-import seaborn as sns
-from matplotlib.ticker import FormatStrFormatter, FuncFormatter, MultipleLocator
-
-# Data Sources
-import yfinance as yf
-
-# Statistical Analysis
-import statsmodels.api as sm
-
-# Machine Learning
-from sklearn.decomposition import PCA
-from sklearn.preprocessing import StandardScaler
+from matplotlib.ticker import MultipleLocator
 
 # Suppress warnings
 warnings.filterwarnings("ignore")
@@ -56,63 +56,35 @@ SOURCE_DIR = config("SOURCE_DIR")
 sys.path.append(str(Path(SOURCE_DIR))) if str(Path(SOURCE_DIR)) not in sys.path else None
 
 # Add other configured directories
-BASE_DIR = config("BASE_DIR")
-CONTENT_DIR = config("CONTENT_DIR")
-POSTS_DIR = config("POSTS_DIR")
-PAGES_DIR = config("PAGES_DIR")
-PUBLIC_DIR = config("PUBLIC_DIR")
-SOURCE_DIR = config("SOURCE_DIR")
 DATA_DIR = config("DATA_DIR")
-DATA_MANUAL_DIR = config("DATA_MANUAL_DIR")
-
-# Print system path
-for i, path in enumerate(sys.path):
-    print(f"{i}: {path}")
 ```
-
-    0: /usr/lib/python313.zip
-    1: /usr/lib/python3.13
-    2: /usr/lib/python3.13/lib-dynload
-    3: 
-    4: /home/jared/python-virtual-envs/general-venv-p313/lib/python3.13/site-packages
-    5: /home/jared/Cloud_Storage/Dropbox/Websites/jaredszajkowski.github.io/src
-
-
-## Track Index Dependencies
-
-
-```python
-# Create file to track markdown dependencies
-dep_file = Path("index_dep.txt")
-dep_file.write_text("")
-```
-
-
-
-
-    0
-
-
 
 ## Python Functions
 
+Here are the functions needed for this project:
+
+* [df_info](/posts/reusable-extensible-python-functions-financial-data-analysis/#df_info): A simple function to display the information about a DataFrame and the first five rows and last five rows.
+* [load_data](/posts/reusable-extensible-python-functions-financial-data-analysis/#load_data): Load data from a CSV, Excel, or Pickle file into a pandas DataFrame.
+* [pandas_set_decimal_places](/posts/reusable-extensible-python-functions-financial-data-analysis/#pandas_set_decimal_places): Set the number of decimal places displayed for floating-point numbers in pandas.
+* [plot_stats](/posts/reusable-extensible-python-functions-financial-data-analysis/#plot_stats): Generate a scatter plot for the mean OHLC prices.
+* [plot_time_series](/posts/reusable-extensible-python-functions-financial-data-analysis/#plot_time_series): Plot the time series data from a DataFrame for a specified date range and columns.
+* [yf_pull_data](/posts/reusable-extensible-python-functions-financial-data-analysis/#yf_pull_data): Download daily price data from Yahoo Finance and export it.
+
 
 ```python
-from calc_vix_trade_pnl import calc_vix_trade_pnl
 from df_info import df_info
-from df_info_markdown import df_info_markdown
-from export_track_md_deps import export_track_md_deps
 from load_data import load_data
 from pandas_set_decimal_places import pandas_set_decimal_places
 from plot_stats import plot_stats
 from plot_time_series import plot_time_series
-from plot_vix_with_trades import plot_vix_with_trades
 from yf_pull_data import yf_pull_data
 ```
 
-## Data Overview - VIX
+## Data Overview (VIX)
 
 ### Acquire CBOE Volatility Index (VIX) Data
+
+First, let's get the data:
 
 
 ```python
@@ -120,8 +92,8 @@ yf_pull_data(
     base_directory=DATA_DIR,
     ticker="^VIX",
     adjusted=True,
-    source="Yahoo_Finance", 
-    asset_class="Indices", 
+    source="Yahoo_Finance",
+    asset_class="Indices",
     excel_export=True,
     pickle_export=True,
     output_confirmation=True,
@@ -215,11 +187,11 @@ yf_pull_data(
   </thead>
   <tbody>
     <tr>
-      <th>2026-03-20</th>
-      <td>26.780001</td>
-      <td>29.280001</td>
-      <td>23.68</td>
-      <td>24.459999</td>
+      <th>2026-12-03</th>
+      <td>18.459999</td>
+      <td>21.870001</td>
+      <td>18.059999</td>
+      <td>18.610001</td>
       <td>0</td>
     </tr>
   </tbody>
@@ -317,53 +289,55 @@ yf_pull_data(
       <td>...</td>
     </tr>
     <tr>
-      <th>2026-03-16</th>
-      <td>23.510000</td>
-      <td>26.420000</td>
-      <td>23.230000</td>
-      <td>25.879999</td>
-      <td>0</td>
-    </tr>
-    <tr>
-      <th>2026-03-17</th>
-      <td>22.370001</td>
-      <td>24.580000</td>
-      <td>21.870001</td>
-      <td>24.559999</td>
-      <td>0</td>
-    </tr>
-    <tr>
-      <th>2026-03-18</th>
-      <td>25.090000</td>
-      <td>25.129999</td>
-      <td>21.469999</td>
-      <td>21.510000</td>
-      <td>0</td>
-    </tr>
-    <tr>
-      <th>2026-03-19</th>
-      <td>24.059999</td>
+      <th>2026-11-27</th>
+      <td>23.809999</td>
       <td>27.520000</td>
-      <td>23.540001</td>
-      <td>25.600000</td>
+      <td>23.809999</td>
+      <td>24.889999</td>
       <td>0</td>
     </tr>
     <tr>
-      <th>2026-03-20</th>
-      <td>26.780001</td>
-      <td>29.280001</td>
-      <td>23.680000</td>
-      <td>24.459999</td>
+      <th>2026-11-30</th>
+      <td>21.959999</td>
+      <td>24.080000</td>
+      <td>21.490000</td>
+      <td>23.260000</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>2026-12-01</th>
+      <td>19.260000</td>
+      <td>21.410000</td>
+      <td>19.100000</td>
+      <td>21.370001</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>2026-12-02</th>
+      <td>18.379999</td>
+      <td>19.930000</td>
+      <td>18.190001</td>
+      <td>19.860001</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>2026-12-03</th>
+      <td>18.459999</td>
+      <td>21.870001</td>
+      <td>18.059999</td>
+      <td>18.610001</td>
       <td>0</td>
     </tr>
   </tbody>
 </table>
-<p>9121 rows × 5 columns</p>
+<p>9302 rows × 5 columns</p>
 </div>
 
 
 
 ### Load Data - VIX
+
+Now that we have the data, let's load it up and take a look:
 
 
 ```python
@@ -374,9 +348,9 @@ pandas_set_decimal_places(2)
 vix = load_data(
     base_directory=DATA_DIR,
     ticker="^VIX",
-    source="Yahoo_Finance", 
+    source="Yahoo_Finance",
     asset_class="Indices",
-    timeframe="Daily",
+    timeframe="day",
     file_format="excel",
 )
 
@@ -398,23 +372,25 @@ vix['High'] = vix['High'].ffill()
 
 ### DataFrame Info - VIX
 
+Now, running `df_info` gives us the following:
+
 
 ```python
 df_info(vix)
 ```
 
     The columns, shape, and data types are:
-    <class 'pandas.core.frame.DataFrame'>
-    DatetimeIndex: 9121 entries, 1990-01-02 to 2026-03-20
+    <class 'pandas.DataFrame'>
+    DatetimeIndex: 9302 entries, 1990-01-02 to 2026-12-03
     Data columns (total 4 columns):
      #   Column  Non-Null Count  Dtype  
     ---  ------  --------------  -----  
-     0   Close   9121 non-null   float64
-     1   High    9121 non-null   float64
-     2   Low     9121 non-null   float64
-     3   Open    9121 non-null   float64
+     0   Close   9302 non-null   float64
+     1   High    9302 non-null   float64
+     2   Low     9302 non-null   float64
+     3   Open    9302 non-null   float64
     dtypes: float64(4)
-    memory usage: 356.3 KB
+    memory usage: 363.4 KB
     None
     The first 5 rows are:
 
@@ -529,60 +505,48 @@ df_info(vix)
   </thead>
   <tbody>
     <tr>
-      <th>2026-03-16</th>
-      <td>23.51</td>
-      <td>26.42</td>
-      <td>23.23</td>
-      <td>25.88</td>
-    </tr>
-    <tr>
-      <th>2026-03-17</th>
-      <td>22.37</td>
-      <td>24.58</td>
-      <td>21.87</td>
-      <td>24.56</td>
-    </tr>
-    <tr>
-      <th>2026-03-18</th>
-      <td>25.09</td>
-      <td>25.13</td>
-      <td>21.47</td>
-      <td>21.51</td>
-    </tr>
-    <tr>
-      <th>2026-03-19</th>
-      <td>24.06</td>
+      <th>2026-11-27</th>
+      <td>23.81</td>
       <td>27.52</td>
-      <td>23.54</td>
-      <td>25.60</td>
+      <td>23.81</td>
+      <td>24.89</td>
     </tr>
     <tr>
-      <th>2026-03-20</th>
-      <td>26.78</td>
-      <td>29.28</td>
-      <td>23.68</td>
-      <td>24.46</td>
+      <th>2026-11-30</th>
+      <td>21.96</td>
+      <td>24.08</td>
+      <td>21.49</td>
+      <td>23.26</td>
+    </tr>
+    <tr>
+      <th>2026-12-01</th>
+      <td>19.26</td>
+      <td>21.41</td>
+      <td>19.10</td>
+      <td>21.37</td>
+    </tr>
+    <tr>
+      <th>2026-12-02</th>
+      <td>18.38</td>
+      <td>19.93</td>
+      <td>18.19</td>
+      <td>19.86</td>
+    </tr>
+    <tr>
+      <th>2026-12-03</th>
+      <td>18.46</td>
+      <td>21.87</td>
+      <td>18.06</td>
+      <td>18.61</td>
     </tr>
   </tbody>
 </table>
 </div>
 
 
-
-```python
-# Copy this <!-- INSERT_01_VIX_DF_Info_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="01_VIX_DF_Info.md", 
-    content=df_info_markdown(vix),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 01_VIX_DF_Info.md
-
-
 ### Statistics - VIX
+
+Some interesting statistics jump out at us when we look at the mean, standard deviation, minimum, and maximum values for the full dataset:
 
 
 ```python
@@ -627,24 +591,24 @@ display(vix_stats)
   <tbody>
     <tr>
       <th>count</th>
-      <td>9121.00</td>
-      <td>9121.00</td>
-      <td>9121.00</td>
-      <td>9121.00</td>
+      <td>9302.00</td>
+      <td>9302.00</td>
+      <td>9302.00</td>
+      <td>9302.00</td>
     </tr>
     <tr>
       <th>mean</th>
-      <td>19.46</td>
-      <td>20.37</td>
-      <td>18.78</td>
-      <td>19.55</td>
+      <td>19.43</td>
+      <td>20.36</td>
+      <td>18.76</td>
+      <td>19.53</td>
     </tr>
     <tr>
       <th>std</th>
-      <td>7.77</td>
-      <td>8.32</td>
-      <td>7.32</td>
-      <td>7.84</td>
+      <td>7.71</td>
+      <td>8.27</td>
+      <td>7.27</td>
+      <td>7.78</td>
     </tr>
     <tr>
       <th>min</th>
@@ -655,24 +619,24 @@ display(vix_stats)
     </tr>
     <tr>
       <th>25%</th>
-      <td>13.96</td>
-      <td>14.61</td>
-      <td>13.47</td>
-      <td>13.98</td>
+      <td>14.01</td>
+      <td>14.68</td>
+      <td>13.54</td>
+      <td>14.05</td>
     </tr>
     <tr>
       <th>50%</th>
-      <td>17.61</td>
+      <td>17.59</td>
       <td>18.33</td>
-      <td>17.01</td>
-      <td>17.66</td>
+      <td>16.99</td>
+      <td>17.65</td>
     </tr>
     <tr>
       <th>75%</th>
-      <td>22.74</td>
-      <td>23.75</td>
-      <td>22.06</td>
-      <td>22.90</td>
+      <td>22.68</td>
+      <td>23.69</td>
+      <td>22.00</td>
+      <td>22.86</td>
     </tr>
     <tr>
       <th>max</th>
@@ -683,71 +647,59 @@ display(vix_stats)
     </tr>
     <tr>
       <th>mean + -1 std</th>
-      <td>11.69</td>
-      <td>12.05</td>
-      <td>11.46</td>
-      <td>11.71</td>
+      <td>11.72</td>
+      <td>12.09</td>
+      <td>11.49</td>
+      <td>11.75</td>
     </tr>
     <tr>
       <th>mean + 0 std</th>
-      <td>19.46</td>
-      <td>20.37</td>
-      <td>18.78</td>
-      <td>19.55</td>
+      <td>19.43</td>
+      <td>20.36</td>
+      <td>18.76</td>
+      <td>19.53</td>
     </tr>
     <tr>
       <th>mean + 1 std</th>
-      <td>27.22</td>
-      <td>28.70</td>
-      <td>26.10</td>
-      <td>27.39</td>
+      <td>27.15</td>
+      <td>28.63</td>
+      <td>26.02</td>
+      <td>27.31</td>
     </tr>
     <tr>
       <th>mean + 2 std</th>
-      <td>34.99</td>
-      <td>37.02</td>
-      <td>33.43</td>
-      <td>35.24</td>
+      <td>34.86</td>
+      <td>36.89</td>
+      <td>33.29</td>
+      <td>35.10</td>
     </tr>
     <tr>
       <th>mean + 3 std</th>
-      <td>42.76</td>
-      <td>45.35</td>
-      <td>40.75</td>
-      <td>43.08</td>
+      <td>42.57</td>
+      <td>45.16</td>
+      <td>40.55</td>
+      <td>42.88</td>
     </tr>
     <tr>
       <th>mean + 4 std</th>
-      <td>50.53</td>
-      <td>53.67</td>
-      <td>48.07</td>
-      <td>50.92</td>
+      <td>50.28</td>
+      <td>53.42</td>
+      <td>47.82</td>
+      <td>50.66</td>
     </tr>
     <tr>
       <th>mean + 5 std</th>
-      <td>58.29</td>
-      <td>61.99</td>
-      <td>55.40</td>
-      <td>58.76</td>
+      <td>57.99</td>
+      <td>61.69</td>
+      <td>55.09</td>
+      <td>58.44</td>
     </tr>
   </tbody>
 </table>
 </div>
 
 
-
-```python
-# Copy this <!-- INSERT_01_VIX_Stats_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="01_VIX_Stats.md", 
-    content=vix_stats.to_markdown(floatfmt=".2f"),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 01_VIX_Stats.md
-
+We can also run the statistics individually for each year:
 
 
 ```python
@@ -1504,41 +1456,31 @@ display(vix_stats_by_year)
     </tr>
     <tr>
       <th>2026</th>
-      <td>19.83</td>
-      <td>4.15</td>
-      <td>14.85</td>
+      <td>18.76</td>
+      <td>3.75</td>
+      <td>14.15</td>
       <td>35.12</td>
-      <td>21.29</td>
-      <td>4.57</td>
-      <td>15.21</td>
-      <td>35.30</td>
-      <td>18.44</td>
-      <td>3.13</td>
-      <td>14.43</td>
-      <td>24.76</td>
-      <td>19.57</td>
-      <td>3.85</td>
-      <td>14.49</td>
-      <td>29.49</td>
+      <td>19.96</td>
+      <td>4.52</td>
+      <td>14.58</td>
+      <td>40.03</td>
+      <td>17.70</td>
+      <td>3.07</td>
+      <td>13.80</td>
+      <td>29.33</td>
+      <td>18.62</td>
+      <td>3.79</td>
+      <td>14.21</td>
+      <td>35.89</td>
     </tr>
   </tbody>
 </table>
 </div>
 
 
+It is interesting to see how much the mean OHLC values vary by year.
 
-```python
-# Copy this <!-- INSERT_01_VIX_Stats_By_Year_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="01_VIX_Stats_By_Year.md", 
-    content=vix_stats_by_year.to_markdown(floatfmt=".2f"),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 01_VIX_Stats_By_Year.md
-
+And finally, we can run the statistics individually for each month:
 
 
 ```python
@@ -1649,191 +1591,191 @@ display(vix_stats_by_month)
     </tr>
     <tr>
       <th>3</th>
-      <td>20.56</td>
-      <td>9.57</td>
+      <td>20.63</td>
+      <td>9.56</td>
       <td>10.59</td>
       <td>82.69</td>
-      <td>21.50</td>
-      <td>10.43</td>
+      <td>21.57</td>
+      <td>10.41</td>
       <td>11.24</td>
       <td>85.47</td>
-      <td>19.60</td>
-      <td>8.59</td>
+      <td>19.65</td>
+      <td>8.57</td>
       <td>10.53</td>
       <td>70.37</td>
-      <td>20.43</td>
-      <td>9.49</td>
+      <td>20.50</td>
+      <td>9.47</td>
       <td>10.74</td>
       <td>82.69</td>
     </tr>
     <tr>
       <th>4</th>
-      <td>19.43</td>
-      <td>7.48</td>
+      <td>19.45</td>
+      <td>7.39</td>
       <td>10.39</td>
       <td>60.13</td>
-      <td>20.24</td>
-      <td>7.93</td>
+      <td>20.26</td>
+      <td>7.84</td>
       <td>10.89</td>
       <td>60.59</td>
-      <td>18.65</td>
-      <td>6.88</td>
+      <td>18.67</td>
+      <td>6.80</td>
       <td>10.22</td>
       <td>52.76</td>
-      <td>19.29</td>
-      <td>7.28</td>
+      <td>19.31</td>
+      <td>7.19</td>
       <td>10.36</td>
       <td>57.06</td>
     </tr>
     <tr>
       <th>5</th>
-      <td>18.60</td>
-      <td>6.04</td>
+      <td>18.57</td>
+      <td>5.96</td>
       <td>9.75</td>
       <td>47.66</td>
-      <td>19.40</td>
-      <td>6.43</td>
+      <td>19.36</td>
+      <td>6.35</td>
       <td>10.14</td>
       <td>48.20</td>
-      <td>17.89</td>
-      <td>5.63</td>
+      <td>17.87</td>
+      <td>5.56</td>
       <td>9.56</td>
       <td>40.30</td>
-      <td>18.51</td>
-      <td>5.96</td>
+      <td>18.47</td>
+      <td>5.88</td>
       <td>9.77</td>
       <td>45.79</td>
     </tr>
     <tr>
       <th>6</th>
-      <td>18.46</td>
-      <td>5.75</td>
+      <td>18.44</td>
+      <td>5.68</td>
       <td>9.79</td>
       <td>44.09</td>
       <td>19.15</td>
-      <td>6.02</td>
+      <td>5.95</td>
       <td>10.28</td>
       <td>44.44</td>
-      <td>17.73</td>
-      <td>5.40</td>
+      <td>17.71</td>
+      <td>5.33</td>
       <td>9.37</td>
       <td>34.97</td>
-      <td>18.34</td>
-      <td>5.68</td>
+      <td>18.33</td>
+      <td>5.61</td>
       <td>9.75</td>
       <td>40.79</td>
     </tr>
     <tr>
       <th>7</th>
-      <td>17.83</td>
-      <td>5.67</td>
+      <td>17.81</td>
+      <td>5.60</td>
       <td>9.18</td>
       <td>48.17</td>
       <td>18.53</td>
-      <td>5.90</td>
+      <td>5.82</td>
       <td>9.52</td>
       <td>48.46</td>
-      <td>17.21</td>
-      <td>5.41</td>
+      <td>17.19</td>
+      <td>5.34</td>
       <td>8.84</td>
       <td>42.05</td>
-      <td>17.76</td>
-      <td>5.60</td>
+      <td>17.74</td>
+      <td>5.52</td>
       <td>9.36</td>
       <td>44.92</td>
     </tr>
     <tr>
       <th>8</th>
-      <td>19.09</td>
-      <td>6.67</td>
+      <td>18.99</td>
+      <td>6.61</td>
       <td>10.04</td>
       <td>45.34</td>
-      <td>20.03</td>
-      <td>7.38</td>
+      <td>19.92</td>
+      <td>7.32</td>
       <td>10.32</td>
       <td>65.73</td>
-      <td>18.35</td>
-      <td>6.32</td>
+      <td>18.27</td>
+      <td>6.26</td>
       <td>9.52</td>
       <td>41.77</td>
-      <td>19.09</td>
-      <td>6.80</td>
+      <td>18.99</td>
+      <td>6.74</td>
       <td>9.93</td>
       <td>48.00</td>
     </tr>
     <tr>
       <th>9</th>
-      <td>20.37</td>
-      <td>8.23</td>
+      <td>20.24</td>
+      <td>8.15</td>
       <td>9.59</td>
       <td>48.93</td>
-      <td>21.21</td>
-      <td>8.55</td>
+      <td>21.07</td>
+      <td>8.47</td>
       <td>9.83</td>
       <td>49.35</td>
-      <td>19.62</td>
-      <td>7.82</td>
+      <td>19.49</td>
+      <td>7.75</td>
       <td>9.36</td>
       <td>43.74</td>
-      <td>20.29</td>
-      <td>8.12</td>
+      <td>20.16</td>
+      <td>8.04</td>
       <td>9.51</td>
       <td>46.72</td>
     </tr>
     <tr>
       <th>10</th>
-      <td>21.72</td>
-      <td>10.16</td>
+      <td>21.60</td>
+      <td>10.05</td>
       <td>9.23</td>
       <td>79.13</td>
-      <td>22.73</td>
-      <td>10.97</td>
+      <td>22.60</td>
+      <td>10.85</td>
       <td>9.62</td>
       <td>89.53</td>
-      <td>20.82</td>
-      <td>9.40</td>
+      <td>20.70</td>
+      <td>9.30</td>
       <td>9.11</td>
       <td>67.80</td>
-      <td>21.64</td>
-      <td>10.12</td>
+      <td>21.51</td>
+      <td>10.02</td>
       <td>9.19</td>
       <td>80.06</td>
     </tr>
     <tr>
       <th>11</th>
-      <td>20.34</td>
-      <td>9.54</td>
+      <td>20.41</td>
+      <td>9.44</td>
       <td>9.31</td>
       <td>80.74</td>
-      <td>21.06</td>
-      <td>9.91</td>
+      <td>21.21</td>
+      <td>9.86</td>
       <td>9.74</td>
       <td>81.48</td>
-      <td>19.53</td>
-      <td>8.91</td>
+      <td>19.57</td>
+      <td>8.81</td>
       <td>8.56</td>
       <td>72.76</td>
-      <td>20.16</td>
-      <td>9.41</td>
+      <td>20.25</td>
+      <td>9.32</td>
       <td>9.14</td>
       <td>80.86</td>
     </tr>
     <tr>
       <th>12</th>
-      <td>19.24</td>
-      <td>8.16</td>
+      <td>19.25</td>
+      <td>8.15</td>
       <td>9.36</td>
       <td>66.68</td>
-      <td>19.98</td>
-      <td>8.43</td>
+      <td>19.99</td>
+      <td>8.41</td>
       <td>9.55</td>
       <td>68.60</td>
       <td>18.53</td>
-      <td>7.79</td>
+      <td>7.77</td>
       <td>8.89</td>
       <td>62.31</td>
       <td>19.18</td>
-      <td>8.07</td>
+      <td>8.05</td>
       <td>9.31</td>
       <td>68.51</td>
     </tr>
@@ -1842,21 +1784,9 @@ display(vix_stats_by_month)
 </div>
 
 
-
-```python
-# Copy this <!-- INSERT_01_VIX_Stats_By_Month_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="01_VIX_Stats_By_Month.md", 
-    content=vix_stats_by_month.to_markdown(floatfmt=".2f"),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 01_VIX_Stats_By_Month.md
-
-
 ### Deciles - VIX
+
+Here are the levels for each decile, for the full dataset:
 
 
 ```python
@@ -1899,66 +1829,66 @@ display(vix_deciles)
     </tr>
     <tr>
       <th>0.10</th>
-      <td>12.14</td>
-      <td>12.66</td>
-      <td>11.74</td>
-      <td>12.16</td>
+      <td>12.18</td>
+      <td>12.68</td>
+      <td>11.77</td>
+      <td>12.19</td>
     </tr>
     <tr>
       <th>0.20</th>
-      <td>13.31</td>
-      <td>13.91</td>
-      <td>12.90</td>
       <td>13.35</td>
+      <td>13.97</td>
+      <td>12.94</td>
+      <td>13.40</td>
     </tr>
     <tr>
       <th>0.30</th>
-      <td>14.68</td>
-      <td>15.39</td>
-      <td>14.18</td>
-      <td>14.76</td>
+      <td>14.74</td>
+      <td>15.43</td>
+      <td>14.27</td>
+      <td>14.86</td>
     </tr>
     <tr>
       <th>0.40</th>
-      <td>16.12</td>
-      <td>16.78</td>
-      <td>15.60</td>
-      <td>16.16</td>
+      <td>16.15</td>
+      <td>16.82</td>
+      <td>15.64</td>
+      <td>16.18</td>
     </tr>
     <tr>
       <th>0.50</th>
-      <td>17.61</td>
+      <td>17.59</td>
       <td>18.33</td>
-      <td>17.01</td>
-      <td>17.66</td>
+      <td>16.99</td>
+      <td>17.65</td>
     </tr>
     <tr>
       <th>0.60</th>
-      <td>19.49</td>
-      <td>20.35</td>
-      <td>18.92</td>
-      <td>19.60</td>
+      <td>19.43</td>
+      <td>20.30</td>
+      <td>18.82</td>
+      <td>19.54</td>
     </tr>
     <tr>
       <th>0.70</th>
-      <td>21.55</td>
-      <td>22.56</td>
-      <td>20.90</td>
-      <td>21.67</td>
+      <td>21.48</td>
+      <td>22.47</td>
+      <td>20.83</td>
+      <td>21.61</td>
     </tr>
     <tr>
       <th>0.80</th>
-      <td>24.23</td>
-      <td>25.22</td>
-      <td>23.35</td>
-      <td>24.32</td>
+      <td>24.17</td>
+      <td>25.17</td>
+      <td>23.30</td>
+      <td>24.25</td>
     </tr>
     <tr>
       <th>0.90</th>
-      <td>28.60</td>
-      <td>29.90</td>
-      <td>27.59</td>
-      <td>28.75</td>
+      <td>28.50</td>
+      <td>29.82</td>
+      <td>27.54</td>
+      <td>28.67</td>
     </tr>
     <tr>
       <th>1.00</th>
@@ -1972,26 +1902,15 @@ display(vix_deciles)
 </div>
 
 
-
-```python
-# Copy this <!-- INSERT_01_VIX_Deciles_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="01_VIX_Deciles.md", 
-    content=vix_deciles.to_markdown(floatfmt=".2f"),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 01_VIX_Deciles.md
-
+We can also run the deciles individually for each year:
 
 
 ```python
 # Group by year for deciles
 vix_deciles_by_year = vix.groupby(vix.index.year)[["Open", "High", "Low", "Close"]].quantile(np.arange(0, 1.1, 0.1))
 
-display(vix_deciles_by_year)
+with pd.option_context("display.max_rows", None):
+    display(vix_deciles_by_year)
 ```
 
 
@@ -2030,7 +1949,7 @@ display(vix_deciles_by_year)
   </thead>
   <tbody>
     <tr>
-      <th rowspan="5" valign="top">1990</th>
+      <th rowspan="11" valign="top">1990</th>
       <th>0.00</th>
       <td>14.72</td>
       <td>14.72</td>
@@ -2066,68 +1985,2861 @@ display(vix_deciles_by_year)
       <td>21.15</td>
     </tr>
     <tr>
-      <th>...</th>
-      <th>...</th>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
+      <th>0.50</th>
+      <td>22.57</td>
+      <td>22.57</td>
+      <td>22.57</td>
+      <td>22.57</td>
     </tr>
     <tr>
-      <th rowspan="5" valign="top">2026</th>
       <th>0.60</th>
-      <td>19.95</td>
-      <td>21.44</td>
-      <td>18.89</td>
-      <td>20.20</td>
+      <td>23.76</td>
+      <td>23.76</td>
+      <td>23.76</td>
+      <td>23.76</td>
     </tr>
     <tr>
       <th>0.70</th>
-      <td>21.48</td>
-      <td>22.97</td>
-      <td>19.78</td>
-      <td>21.02</td>
+      <td>25.37</td>
+      <td>25.37</td>
+      <td>25.37</td>
+      <td>25.37</td>
     </tr>
     <tr>
       <th>0.80</th>
-      <td>24.39</td>
-      <td>25.48</td>
-      <td>21.63</td>
-      <td>23.53</td>
+      <td>28.05</td>
+      <td>28.05</td>
+      <td>28.05</td>
+      <td>28.05</td>
     </tr>
     <tr>
       <th>0.90</th>
-      <td>24.83</td>
-      <td>27.46</td>
+      <td>29.88</td>
+      <td>29.88</td>
+      <td>29.88</td>
+      <td>29.88</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>36.47</td>
+      <td>36.47</td>
+      <td>36.47</td>
+      <td>36.47</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">1991</th>
+      <th>0.00</th>
+      <td>13.95</td>
+      <td>13.95</td>
+      <td>13.95</td>
+      <td>13.95</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>15.45</td>
+      <td>15.45</td>
+      <td>15.45</td>
+      <td>15.45</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>15.78</td>
+      <td>15.78</td>
+      <td>15.78</td>
+      <td>15.78</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>16.26</td>
+      <td>16.26</td>
+      <td>16.26</td>
+      <td>16.26</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>16.78</td>
+      <td>16.78</td>
+      <td>16.78</td>
+      <td>16.78</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>17.44</td>
+      <td>17.44</td>
+      <td>17.44</td>
+      <td>17.44</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>17.81</td>
+      <td>17.81</td>
+      <td>17.81</td>
+      <td>17.81</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>18.84</td>
+      <td>18.84</td>
+      <td>18.84</td>
+      <td>18.84</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>20.39</td>
+      <td>20.39</td>
+      <td>20.39</td>
+      <td>20.39</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>22.25</td>
+      <td>22.25</td>
+      <td>22.25</td>
+      <td>22.25</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>36.20</td>
+      <td>36.20</td>
+      <td>36.20</td>
+      <td>36.20</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">1992</th>
+      <th>0.00</th>
+      <td>10.29</td>
+      <td>11.90</td>
+      <td>10.29</td>
+      <td>11.51</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>12.30</td>
+      <td>13.30</td>
+      <td>12.14</td>
+      <td>12.62</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>12.99</td>
+      <td>13.93</td>
+      <td>12.77</td>
+      <td>13.48</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>13.87</td>
+      <td>14.70</td>
+      <td>13.50</td>
+      <td>13.94</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>14.37</td>
+      <td>15.28</td>
+      <td>14.10</td>
+      <td>14.63</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>15.36</td>
+      <td>15.96</td>
+      <td>14.87</td>
+      <td>15.36</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>15.88</td>
+      <td>16.69</td>
+      <td>15.58</td>
+      <td>16.24</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>16.43</td>
+      <td>17.17</td>
+      <td>16.10</td>
+      <td>16.66</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>17.09</td>
+      <td>17.75</td>
+      <td>16.61</td>
+      <td>17.20</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>18.23</td>
+      <td>18.89</td>
+      <td>17.55</td>
+      <td>18.40</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>20.67</td>
+      <td>25.13</td>
+      <td>19.67</td>
+      <td>21.02</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">1993</th>
+      <th>0.00</th>
+      <td>9.18</td>
+      <td>9.55</td>
+      <td>8.89</td>
+      <td>9.31</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>11.10</td>
+      <td>11.72</td>
+      <td>10.71</td>
+      <td>11.21</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>11.61</td>
+      <td>12.16</td>
+      <td>11.22</td>
+      <td>11.54</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>11.89</td>
+      <td>12.41</td>
+      <td>11.52</td>
+      <td>11.88</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>12.23</td>
+      <td>12.82</td>
+      <td>11.79</td>
+      <td>12.16</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>12.58</td>
+      <td>13.18</td>
+      <td>12.15</td>
+      <td>12.43</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>13.04</td>
+      <td>13.71</td>
+      <td>12.50</td>
+      <td>12.90</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>13.36</td>
+      <td>14.11</td>
+      <td>12.92</td>
+      <td>13.36</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>13.77</td>
+      <td>14.63</td>
+      <td>13.35</td>
+      <td>13.85</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>14.62</td>
+      <td>15.07</td>
+      <td>14.00</td>
+      <td>14.51</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>16.20</td>
+      <td>18.31</td>
+      <td>15.77</td>
+      <td>17.30</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">1994</th>
+      <th>0.00</th>
+      <td>9.86</td>
+      <td>10.31</td>
+      <td>9.59</td>
+      <td>9.94</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>11.43</td>
+      <td>11.89</td>
+      <td>11.14</td>
+      <td>11.39</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>11.81</td>
+      <td>12.44</td>
+      <td>11.50</td>
+      <td>11.89</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>12.48</td>
+      <td>13.02</td>
+      <td>11.86</td>
+      <td>12.49</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>12.95</td>
+      <td>13.73</td>
+      <td>12.62</td>
+      <td>13.10</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>13.54</td>
+      <td>14.51</td>
+      <td>13.14</td>
+      <td>13.86</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>14.25</td>
+      <td>15.17</td>
+      <td>13.84</td>
+      <td>14.49</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>15.00</td>
+      <td>15.63</td>
+      <td>14.40</td>
+      <td>14.92</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>15.63</td>
+      <td>16.62</td>
+      <td>15.30</td>
+      <td>15.98</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>16.43</td>
+      <td>17.27</td>
+      <td>16.02</td>
+      <td>16.60</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>23.61</td>
+      <td>28.30</td>
+      <td>23.61</td>
+      <td>23.87</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">1995</th>
+      <th>0.00</th>
+      <td>10.29</td>
+      <td>10.95</td>
+      <td>10.06</td>
+      <td>10.36</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>11.12</td>
+      <td>11.71</td>
+      <td>10.89</td>
+      <td>11.25</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>11.37</td>
+      <td>11.96</td>
+      <td>11.10</td>
+      <td>11.51</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>11.64</td>
+      <td>12.25</td>
+      <td>11.31</td>
+      <td>11.74</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>11.89</td>
+      <td>12.54</td>
+      <td>11.61</td>
+      <td>12.04</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>12.13</td>
+      <td>12.80</td>
+      <td>11.81</td>
+      <td>12.30</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>12.34</td>
+      <td>13.04</td>
+      <td>12.11</td>
+      <td>12.52</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>12.72</td>
+      <td>13.35</td>
+      <td>12.40</td>
+      <td>12.81</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>13.11</td>
+      <td>13.80</td>
+      <td>12.79</td>
+      <td>13.15</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>13.62</td>
+      <td>14.37</td>
+      <td>13.27</td>
+      <td>13.65</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>15.79</td>
+      <td>16.99</td>
+      <td>14.97</td>
+      <td>15.74</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">1996</th>
+      <th>0.00</th>
+      <td>11.24</td>
+      <td>12.29</td>
+      <td>11.11</td>
+      <td>12.00</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>13.97</td>
+      <td>14.67</td>
+      <td>13.64</td>
+      <td>14.13</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>14.80</td>
+      <td>15.46</td>
+      <td>14.60</td>
+      <td>14.97</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>15.43</td>
+      <td>16.01</td>
+      <td>14.99</td>
+      <td>15.46</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>15.89</td>
+      <td>16.37</td>
+      <td>15.51</td>
+      <td>15.94</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>16.29</td>
+      <td>16.80</td>
+      <td>15.93</td>
+      <td>16.24</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>16.66</td>
+      <td>17.16</td>
+      <td>16.25</td>
+      <td>16.78</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>16.99</td>
+      <td>17.67</td>
+      <td>16.73</td>
+      <td>17.10</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>17.77</td>
+      <td>18.64</td>
+      <td>17.31</td>
+      <td>17.93</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>18.69</td>
+      <td>19.72</td>
+      <td>18.28</td>
+      <td>19.03</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>23.90</td>
+      <td>27.05</td>
+      <td>21.43</td>
+      <td>21.99</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">1997</th>
+      <th>0.00</th>
+      <td>16.67</td>
+      <td>18.02</td>
+      <td>16.36</td>
+      <td>17.09</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>19.01</td>
+      <td>19.47</td>
+      <td>18.63</td>
+      <td>19.02</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>19.51</td>
+      <td>20.04</td>
+      <td>19.14</td>
+      <td>19.47</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>19.87</td>
+      <td>20.51</td>
+      <td>19.48</td>
+      <td>19.90</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>20.37</td>
+      <td>20.96</td>
+      <td>19.88</td>
+      <td>20.39</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>21.01</td>
+      <td>21.54</td>
+      <td>20.49</td>
+      <td>20.95</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>21.54</td>
+      <td>22.24</td>
+      <td>21.03</td>
+      <td>21.53</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>22.85</td>
+      <td>23.40</td>
+      <td>22.05</td>
+      <td>22.75</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>24.66</td>
+      <td>25.17</td>
+      <td>24.04</td>
+      <td>24.49</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>28.71</td>
+      <td>28.92</td>
+      <td>27.29</td>
+      <td>28.43</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>45.69</td>
+      <td>48.64</td>
+      <td>36.43</td>
+      <td>38.20</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">1998</th>
+      <th>0.00</th>
+      <td>16.42</td>
+      <td>16.50</td>
+      <td>16.10</td>
+      <td>16.23</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>19.07</td>
+      <td>19.56</td>
+      <td>18.76</td>
+      <td>18.99</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>20.09</td>
+      <td>20.66</td>
+      <td>19.63</td>
+      <td>20.18</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>21.01</td>
+      <td>21.60</td>
+      <td>20.39</td>
+      <td>21.00</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>21.99</td>
+      <td>22.89</td>
+      <td>21.55</td>
+      <td>22.06</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>23.30</td>
+      <td>24.01</td>
+      <td>22.62</td>
+      <td>23.14</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>24.91</td>
+      <td>25.99</td>
+      <td>24.06</td>
+      <td>24.94</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>27.48</td>
+      <td>28.72</td>
+      <td>26.80</td>
+      <td>27.89</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>31.12</td>
+      <td>32.52</td>
+      <td>29.54</td>
+      <td>31.12</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>37.78</td>
+      <td>39.42</td>
+      <td>36.05</td>
+      <td>36.62</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>47.95</td>
+      <td>49.53</td>
+      <td>45.58</td>
+      <td>45.74</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">1999</th>
+      <th>0.00</th>
+      <td>18.05</td>
+      <td>18.48</td>
+      <td>17.07</td>
+      <td>17.42</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>20.98</td>
+      <td>21.64</td>
+      <td>20.56</td>
+      <td>21.09</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>22.07</td>
+      <td>22.84</td>
+      <td>21.55</td>
+      <td>21.91</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>22.60</td>
+      <td>23.35</td>
+      <td>22.12</td>
+      <td>22.71</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>23.39</td>
+      <td>24.04</td>
+      <td>22.78</td>
+      <td>23.30</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>24.12</td>
+      <td>24.82</td>
+      <td>23.43</td>
+      <td>24.10</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>24.79</td>
+      <td>25.55</td>
+      <td>24.21</td>
+      <td>24.79</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>25.57</td>
+      <td>26.49</td>
+      <td>24.86</td>
+      <td>25.58</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>26.66</td>
+      <td>27.77</td>
+      <td>25.94</td>
+      <td>26.62</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>28.57</td>
+      <td>29.61</td>
+      <td>27.63</td>
+      <td>28.35</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>32.62</td>
+      <td>33.66</td>
+      <td>31.13</td>
+      <td>32.98</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2000</th>
+      <th>0.00</th>
+      <td>16.81</td>
+      <td>17.06</td>
+      <td>16.28</td>
+      <td>16.53</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>19.03</td>
+      <td>19.29</td>
+      <td>18.77</td>
+      <td>18.95</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>20.20</td>
+      <td>20.52</td>
+      <td>19.71</td>
+      <td>20.03</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>21.29</td>
+      <td>21.75</td>
+      <td>20.71</td>
+      <td>21.24</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>22.20</td>
+      <td>22.98</td>
+      <td>21.62</td>
+      <td>22.23</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>23.39</td>
+      <td>24.14</td>
+      <td>22.73</td>
+      <td>23.24</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>24.34</td>
+      <td>25.02</td>
+      <td>23.59</td>
+      <td>24.30</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>25.33</td>
+      <td>26.14</td>
+      <td>24.61</td>
+      <td>25.08</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>26.54</td>
+      <td>27.41</td>
+      <td>25.85</td>
+      <td>26.53</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>27.97</td>
+      <td>28.83</td>
+      <td>27.05</td>
+      <td>27.69</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>33.70</td>
+      <td>34.31</td>
+      <td>30.56</td>
+      <td>33.49</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2001</th>
+      <th>0.00</th>
+      <td>19.21</td>
+      <td>19.37</td>
+      <td>18.74</td>
+      <td>18.76</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>21.04</td>
+      <td>21.55</td>
+      <td>20.52</td>
+      <td>20.74</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>21.92</td>
+      <td>22.36</td>
+      <td>21.43</td>
+      <td>21.81</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>22.64</td>
+      <td>23.13</td>
+      <td>22.18</td>
+      <td>22.57</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>23.49</td>
+      <td>24.13</td>
+      <td>23.00</td>
+      <td>23.53</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>24.57</td>
+      <td>25.22</td>
+      <td>24.04</td>
+      <td>24.26</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>25.62</td>
+      <td>26.18</td>
+      <td>25.02</td>
+      <td>25.62</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>27.95</td>
+      <td>28.72</td>
+      <td>27.07</td>
+      <td>27.43</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>30.23</td>
+      <td>31.05</td>
+      <td>29.04</td>
+      <td>29.82</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>32.94</td>
+      <td>34.11</td>
+      <td>32.05</td>
+      <td>32.27</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>48.93</td>
+      <td>49.35</td>
+      <td>42.66</td>
+      <td>43.74</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2002</th>
+      <th>0.00</th>
+      <td>17.23</td>
+      <td>17.51</td>
+      <td>17.02</td>
+      <td>17.40</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>19.31</td>
+      <td>19.81</td>
+      <td>19.00</td>
+      <td>19.30</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>20.73</td>
+      <td>21.07</td>
+      <td>20.10</td>
+      <td>20.39</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>22.05</td>
+      <td>22.62</td>
+      <td>21.35</td>
+      <td>21.92</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>23.93</td>
+      <td>24.61</td>
+      <td>22.96</td>
+      <td>23.75</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>26.35</td>
+      <td>27.37</td>
+      <td>25.74</td>
+      <td>26.39</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>28.57</td>
+      <td>29.59</td>
+      <td>27.84</td>
+      <td>28.53</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>31.17</td>
+      <td>31.71</td>
+      <td>29.96</td>
+      <td>30.81</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>34.80</td>
+      <td>35.60</td>
+      <td>33.62</td>
+      <td>34.10</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>37.52</td>
+      <td>38.77</td>
+      <td>36.18</td>
+      <td>37.33</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>48.17</td>
+      <td>48.46</td>
+      <td>42.05</td>
+      <td>45.08</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2003</th>
+      <th>0.00</th>
+      <td>15.59</td>
+      <td>16.19</td>
+      <td>14.66</td>
+      <td>15.58</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>17.05</td>
+      <td>17.42</td>
+      <td>16.51</td>
+      <td>16.82</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>18.00</td>
+      <td>18.34</td>
+      <td>17.59</td>
+      <td>17.76</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>18.91</td>
+      <td>19.35</td>
+      <td>18.38</td>
+      <td>18.67</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>19.52</td>
+      <td>19.87</td>
+      <td>19.10</td>
+      <td>19.40</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>20.06</td>
+      <td>20.46</td>
+      <td>19.61</td>
+      <td>19.85</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>20.97</td>
+      <td>21.28</td>
+      <td>20.44</td>
+      <td>20.80</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>22.43</td>
+      <td>22.85</td>
+      <td>21.79</td>
+      <td>22.25</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>28.30</td>
+      <td>28.68</td>
+      <td>27.52</td>
+      <td>27.92</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>31.45</td>
+      <td>31.97</td>
+      <td>30.83</td>
+      <td>31.25</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>35.21</td>
+      <td>35.66</td>
+      <td>33.99</td>
+      <td>34.69</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2004</th>
+      <th>0.00</th>
+      <td>11.41</td>
+      <td>11.64</td>
+      <td>11.14</td>
+      <td>11.23</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>13.07</td>
+      <td>13.39</td>
+      <td>12.77</td>
+      <td>13.09</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>13.98</td>
+      <td>14.41</td>
+      <td>13.62</td>
+      <td>13.92</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>14.73</td>
+      <td>15.11</td>
+      <td>14.17</td>
+      <td>14.55</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>15.22</td>
+      <td>15.57</td>
+      <td>14.58</td>
+      <td>14.97</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>15.45</td>
+      <td>15.97</td>
+      <td>14.98</td>
+      <td>15.32</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>15.88</td>
+      <td>16.48</td>
+      <td>15.32</td>
+      <td>15.76</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>16.37</td>
+      <td>16.81</td>
+      <td>15.79</td>
+      <td>16.27</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>16.86</td>
+      <td>17.53</td>
+      <td>16.22</td>
+      <td>16.77</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>18.45</td>
+      <td>18.86</td>
+      <td>17.61</td>
+      <td>18.13</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>21.06</td>
+      <td>22.67</td>
+      <td>20.61</td>
+      <td>21.58</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2005</th>
+      <th>0.00</th>
+      <td>10.23</td>
+      <td>10.48</td>
+      <td>9.88</td>
+      <td>10.23</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>11.09</td>
+      <td>11.38</td>
+      <td>10.81</td>
+      <td>11.10</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>11.58</td>
+      <td>11.92</td>
+      <td>11.22</td>
+      <td>11.52</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>11.97</td>
+      <td>12.30</td>
+      <td>11.52</td>
+      <td>11.91</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>12.23</td>
+      <td>12.61</td>
+      <td>11.91</td>
+      <td>12.25</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>12.68</td>
+      <td>12.99</td>
+      <td>12.23</td>
+      <td>12.52</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>13.12</td>
+      <td>13.47</td>
+      <td>12.57</td>
+      <td>13.09</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>13.57</td>
+      <td>13.92</td>
+      <td>13.04</td>
+      <td>13.42</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>14.03</td>
+      <td>14.44</td>
+      <td>13.46</td>
+      <td>14.04</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>14.85</td>
+      <td>15.66</td>
+      <td>14.27</td>
+      <td>14.84</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>18.33</td>
+      <td>18.59</td>
+      <td>16.41</td>
+      <td>17.74</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2006</th>
+      <th>0.00</th>
+      <td>9.68</td>
+      <td>10.06</td>
+      <td>9.39</td>
+      <td>9.90</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>11.01</td>
+      <td>11.26</td>
+      <td>10.59</td>
+      <td>10.79</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>11.30</td>
+      <td>11.57</td>
+      <td>10.92</td>
+      <td>11.19</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>11.51</td>
+      <td>11.89</td>
+      <td>11.19</td>
+      <td>11.52</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>11.92</td>
+      <td>12.17</td>
+      <td>11.51</td>
+      <td>11.75</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>12.22</td>
+      <td>12.47</td>
+      <td>11.78</td>
+      <td>12.00</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>12.52</td>
+      <td>12.91</td>
+      <td>12.11</td>
+      <td>12.39</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>13.09</td>
+      <td>13.61</td>
+      <td>12.71</td>
+      <td>13.04</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>14.44</td>
+      <td>14.93</td>
+      <td>13.86</td>
+      <td>14.33</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>16.16</td>
+      <td>17.08</td>
+      <td>15.27</td>
+      <td>16.21</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
       <td>23.45</td>
-      <td>25.04</td>
+      <td>23.81</td>
+      <td>21.45</td>
+      <td>23.81</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2007</th>
+      <th>0.00</th>
+      <td>9.99</td>
+      <td>10.26</td>
+      <td>9.70</td>
+      <td>9.89</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>11.09</td>
+      <td>11.48</td>
+      <td>10.52</td>
+      <td>11.10</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>12.77</td>
+      <td>13.27</td>
+      <td>12.48</td>
+      <td>12.83</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>13.48</td>
+      <td>13.97</td>
+      <td>12.92</td>
+      <td>13.42</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>14.91</td>
+      <td>15.51</td>
+      <td>14.24</td>
+      <td>14.72</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>16.39</td>
+      <td>17.28</td>
+      <td>15.31</td>
+      <td>16.43</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>18.65</td>
+      <td>19.42</td>
+      <td>17.49</td>
+      <td>18.53</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>20.47</td>
+      <td>22.09</td>
+      <td>19.68</td>
+      <td>20.74</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>23.35</td>
+      <td>24.17</td>
+      <td>22.00</td>
+      <td>22.96</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>25.79</td>
+      <td>26.72</td>
+      <td>23.83</td>
+      <td>25.25</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>32.68</td>
+      <td>37.50</td>
+      <td>30.44</td>
+      <td>31.09</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2008</th>
+      <th>0.00</th>
+      <td>16.30</td>
+      <td>17.84</td>
+      <td>15.82</td>
+      <td>16.30</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>19.81</td>
+      <td>20.55</td>
+      <td>19.05</td>
+      <td>19.66</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>21.18</td>
+      <td>21.85</td>
+      <td>20.36</td>
+      <td>21.04</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>22.65</td>
+      <td>23.47</td>
+      <td>21.80</td>
+      <td>22.64</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>23.76</td>
+      <td>24.42</td>
+      <td>22.70</td>
+      <td>23.52</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>25.38</td>
+      <td>25.96</td>
+      <td>23.90</td>
+      <td>25.10</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>26.62</td>
+      <td>28.37</td>
+      <td>25.46</td>
+      <td>26.73</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>32.30</td>
+      <td>33.91</td>
+      <td>28.97</td>
+      <td>31.38</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>49.00</td>
+      <td>53.08</td>
+      <td>44.87</td>
+      <td>49.00</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>62.52</td>
+      <td>65.78</td>
+      <td>58.33</td>
+      <td>60.86</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>80.74</td>
+      <td>89.53</td>
+      <td>72.76</td>
+      <td>80.86</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2009</th>
+      <th>0.00</th>
+      <td>19.54</td>
+      <td>19.67</td>
+      <td>19.25</td>
+      <td>19.47</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>21.99</td>
+      <td>22.76</td>
+      <td>21.50</td>
+      <td>22.11</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>23.88</td>
+      <td>24.35</td>
+      <td>22.99</td>
+      <td>23.57</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>24.91</td>
+      <td>25.72</td>
+      <td>24.26</td>
+      <td>24.78</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>25.92</td>
+      <td>26.64</td>
+      <td>24.95</td>
+      <td>25.64</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>28.95</td>
+      <td>29.56</td>
+      <td>27.27</td>
+      <td>28.57</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>31.12</td>
+      <td>32.64</td>
+      <td>30.04</td>
+      <td>31.11</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>37.20</td>
+      <td>38.03</td>
+      <td>36.07</td>
+      <td>36.73</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>42.21</td>
+      <td>43.67</td>
+      <td>40.75</td>
+      <td>42.25</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>45.71</td>
+      <td>47.33</td>
+      <td>43.82</td>
+      <td>45.43</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>52.65</td>
+      <td>57.36</td>
+      <td>49.27</td>
+      <td>56.65</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2010</th>
+      <th>0.00</th>
+      <td>15.44</td>
+      <td>16.00</td>
+      <td>15.23</td>
+      <td>15.45</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>17.22</td>
+      <td>17.85</td>
+      <td>16.79</td>
+      <td>17.29</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>18.04</td>
+      <td>18.55</td>
+      <td>17.56</td>
+      <td>17.91</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>19.26</td>
+      <td>19.70</td>
+      <td>18.44</td>
+      <td>18.86</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>20.47</td>
+      <td>21.42</td>
+      <td>19.60</td>
+      <td>20.21</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>21.94</td>
+      <td>22.60</td>
+      <td>21.24</td>
+      <td>21.72</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>22.88</td>
+      <td>23.75</td>
+      <td>22.17</td>
+      <td>22.69</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>24.45</td>
+      <td>25.61</td>
+      <td>23.31</td>
+      <td>24.40</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>26.32</td>
+      <td>27.24</td>
+      <td>24.98</td>
+      <td>25.99</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>29.52</td>
+      <td>31.14</td>
+      <td>28.06</td>
+      <td>29.63</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>47.66</td>
+      <td>48.20</td>
+      <td>40.30</td>
+      <td>45.79</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2011</th>
+      <th>0.00</th>
+      <td>14.31</td>
+      <td>14.99</td>
+      <td>14.27</td>
+      <td>14.62</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>16.29</td>
+      <td>16.74</td>
+      <td>15.84</td>
+      <td>16.06</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>17.00</td>
+      <td>17.73</td>
+      <td>16.34</td>
+      <td>17.07</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>17.91</td>
+      <td>18.57</td>
+      <td>17.14</td>
+      <td>17.75</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>18.95</td>
+      <td>19.70</td>
+      <td>17.94</td>
+      <td>18.94</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>20.66</td>
+      <td>21.62</td>
+      <td>19.80</td>
+      <td>20.72</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>24.06</td>
+      <td>25.15</td>
+      <td>22.96</td>
+      <td>24.31</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>29.62</td>
+      <td>31.57</td>
+      <td>28.72</td>
+      <td>29.93</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>32.96</td>
+      <td>34.19</td>
+      <td>31.47</td>
+      <td>32.64</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>36.53</td>
+      <td>38.50</td>
+      <td>34.27</td>
+      <td>36.20</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>46.18</td>
+      <td>48.00</td>
+      <td>41.51</td>
+      <td>48.00</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2012</th>
+      <th>0.00</th>
+      <td>13.68</td>
+      <td>14.08</td>
+      <td>13.30</td>
+      <td>13.45</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>14.96</td>
+      <td>15.50</td>
+      <td>14.49</td>
+      <td>15.04</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>15.60</td>
+      <td>16.19</td>
+      <td>15.13</td>
+      <td>15.56</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>16.12</td>
+      <td>16.68</td>
+      <td>15.70</td>
+      <td>16.26</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>16.96</td>
+      <td>17.44</td>
+      <td>16.30</td>
+      <td>16.72</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>17.65</td>
+      <td>18.12</td>
+      <td>16.96</td>
+      <td>17.52</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>18.18</td>
+      <td>18.81</td>
+      <td>17.60</td>
+      <td>18.07</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>18.89</td>
+      <td>19.62</td>
+      <td>17.98</td>
+      <td>18.63</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>19.91</td>
+      <td>20.70</td>
+      <td>18.96</td>
+      <td>19.55</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>21.67</td>
+      <td>22.69</td>
+      <td>20.76</td>
+      <td>21.49</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>26.35</td>
+      <td>27.73</td>
+      <td>25.72</td>
+      <td>26.66</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2013</th>
+      <th>0.00</th>
+      <td>11.52</td>
+      <td>11.75</td>
+      <td>11.05</td>
+      <td>11.30</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>12.66</td>
+      <td>12.99</td>
+      <td>12.32</td>
+      <td>12.53</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>12.93</td>
+      <td>13.33</td>
+      <td>12.62</td>
+      <td>12.82</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>13.24</td>
+      <td>13.63</td>
+      <td>12.85</td>
+      <td>13.15</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>13.47</td>
+      <td>13.89</td>
+      <td>13.10</td>
+      <td>13.48</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>13.72</td>
+      <td>14.22</td>
+      <td>13.38</td>
+      <td>13.74</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>14.12</td>
+      <td>14.62</td>
+      <td>13.74</td>
+      <td>14.07</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>14.73</td>
+      <td>15.23</td>
+      <td>14.14</td>
+      <td>14.64</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>15.89</td>
+      <td>16.44</td>
+      <td>14.98</td>
+      <td>15.61</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>16.79</td>
+      <td>17.48</td>
+      <td>16.15</td>
+      <td>16.64</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>20.87</td>
+      <td>21.91</td>
+      <td>19.04</td>
+      <td>20.49</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2014</th>
+      <th>0.00</th>
+      <td>10.40</td>
+      <td>10.76</td>
+      <td>10.28</td>
+      <td>10.32</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>11.69</td>
+      <td>12.06</td>
+      <td>11.41</td>
+      <td>11.65</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>12.24</td>
+      <td>12.62</td>
+      <td>11.88</td>
+      <td>12.13</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>12.66</td>
+      <td>13.23</td>
+      <td>12.24</td>
+      <td>12.64</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>13.16</td>
+      <td>13.78</td>
+      <td>12.83</td>
+      <td>13.13</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>13.80</td>
+      <td>14.29</td>
+      <td>13.28</td>
+      <td>13.67</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>14.22</td>
+      <td>14.83</td>
+      <td>13.79</td>
+      <td>14.14</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>14.75</td>
+      <td>15.58</td>
+      <td>14.14</td>
+      <td>14.71</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>15.68</td>
+      <td>16.69</td>
+      <td>15.08</td>
+      <td>15.64</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>16.94</td>
+      <td>18.06</td>
+      <td>16.00</td>
+      <td>17.23</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>29.26</td>
+      <td>31.06</td>
+      <td>24.64</td>
+      <td>25.27</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2015</th>
+      <th>0.00</th>
+      <td>11.77</td>
+      <td>12.22</td>
+      <td>10.88</td>
+      <td>11.95</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>12.98</td>
+      <td>13.40</td>
+      <td>12.49</td>
+      <td>12.75</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>13.50</td>
+      <td>14.08</td>
+      <td>12.89</td>
+      <td>13.39</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>14.13</td>
+      <td>14.75</td>
+      <td>13.41</td>
+      <td>13.97</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>14.93</td>
+      <td>15.63</td>
+      <td>14.15</td>
+      <td>14.67</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>15.55</td>
+      <td>16.29</td>
+      <td>14.86</td>
+      <td>15.32</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>16.42</td>
+      <td>17.19</td>
+      <td>15.56</td>
+      <td>16.09</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>17.56</td>
+      <td>18.67</td>
+      <td>16.60</td>
+      <td>17.32</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>19.18</td>
+      <td>20.41</td>
+      <td>18.11</td>
+      <td>19.39</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>22.78</td>
+      <td>24.26</td>
+      <td>21.08</td>
+      <td>22.44</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>31.91</td>
+      <td>53.29</td>
+      <td>29.91</td>
+      <td>40.74</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2016</th>
+      <th>0.00</th>
+      <td>11.32</td>
+      <td>11.49</td>
+      <td>10.93</td>
+      <td>11.27</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>12.23</td>
+      <td>12.78</td>
+      <td>11.79</td>
+      <td>12.15</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>12.86</td>
+      <td>13.50</td>
+      <td>12.30</td>
+      <td>12.83</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>13.39</td>
+      <td>14.06</td>
+      <td>12.87</td>
+      <td>13.34</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>13.86</td>
+      <td>14.59</td>
+      <td>13.29</td>
+      <td>13.72</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>14.57</td>
+      <td>15.39</td>
+      <td>13.75</td>
+      <td>14.31</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>15.51</td>
+      <td>16.30</td>
+      <td>14.69</td>
+      <td>15.23</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>16.49</td>
+      <td>17.48</td>
+      <td>15.66</td>
+      <td>16.32</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>19.52</td>
+      <td>20.31</td>
+      <td>18.23</td>
+      <td>18.75</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>22.27</td>
+      <td>23.79</td>
+      <td>21.22</td>
+      <td>22.29</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>29.01</td>
+      <td>32.09</td>
+      <td>26.67</td>
+      <td>28.14</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2017</th>
+      <th>0.00</th>
+      <td>9.23</td>
+      <td>9.52</td>
+      <td>8.56</td>
+      <td>9.14</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>9.75</td>
+      <td>10.14</td>
+      <td>9.43</td>
+      <td>9.73</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>9.98</td>
+      <td>10.41</td>
+      <td>9.68</td>
+      <td>9.97</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>10.22</td>
+      <td>10.74</td>
+      <td>9.87</td>
+      <td>10.20</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>10.54</td>
+      <td>11.04</td>
+      <td>10.12</td>
+      <td>10.49</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>10.89</td>
+      <td>11.40</td>
+      <td>10.34</td>
+      <td>10.85</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>11.36</td>
+      <td>11.84</td>
+      <td>10.80</td>
+      <td>11.23</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>11.61</td>
+      <td>12.18</td>
+      <td>11.12</td>
+      <td>11.49</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>11.96</td>
+      <td>12.61</td>
+      <td>11.45</td>
+      <td>11.81</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>12.60</td>
+      <td>14.05</td>
+      <td>11.79</td>
+      <td>12.54</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>16.19</td>
+      <td>17.28</td>
+      <td>14.97</td>
+      <td>16.04</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2018</th>
+      <th>0.00</th>
+      <td>9.01</td>
+      <td>9.31</td>
+      <td>8.92</td>
+      <td>9.15</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>11.91</td>
+      <td>12.41</td>
+      <td>11.31</td>
+      <td>11.80</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>12.46</td>
+      <td>13.07</td>
+      <td>11.93</td>
+      <td>12.37</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>13.03</td>
+      <td>13.74</td>
+      <td>12.42</td>
+      <td>12.89</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>13.93</td>
+      <td>14.63</td>
+      <td>13.09</td>
+      <td>13.63</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>15.37</td>
+      <td>16.72</td>
+      <td>14.57</td>
+      <td>15.49</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>16.63</td>
+      <td>18.19</td>
+      <td>15.79</td>
+      <td>16.85</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>18.52</td>
+      <td>20.60</td>
+      <td>17.68</td>
+      <td>18.90</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>20.76</td>
+      <td>22.31</td>
+      <td>19.57</td>
+      <td>20.60</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>23.03</td>
+      <td>25.88</td>
+      <td>20.94</td>
+      <td>23.34</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>37.32</td>
+      <td>50.30</td>
+      <td>29.66</td>
+      <td>37.32</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2019</th>
+      <th>0.00</th>
+      <td>11.55</td>
+      <td>11.79</td>
+      <td>11.03</td>
+      <td>11.54</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>12.65</td>
+      <td>13.10</td>
+      <td>12.24</td>
+      <td>12.61</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>13.11</td>
+      <td>13.69</td>
+      <td>12.56</td>
+      <td>13.02</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>13.73</td>
+      <td>14.30</td>
+      <td>13.14</td>
+      <td>13.56</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>14.22</td>
+      <td>14.98</td>
+      <td>13.60</td>
+      <td>14.23</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>14.92</td>
+      <td>15.86</td>
+      <td>14.39</td>
+      <td>14.87</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>15.66</td>
+      <td>16.50</td>
+      <td>15.02</td>
+      <td>15.67</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>16.32</td>
+      <td>17.63</td>
+      <td>15.56</td>
+      <td>16.23</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>17.86</td>
+      <td>19.13</td>
+      <td>16.94</td>
+      <td>17.56</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>19.45</td>
+      <td>21.07</td>
+      <td>18.28</td>
+      <td>19.13</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>27.54</td>
+      <td>28.53</td>
+      <td>24.05</td>
+      <td>25.45</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2020</th>
+      <th>0.00</th>
+      <td>12.20</td>
+      <td>12.42</td>
+      <td>11.75</td>
+      <td>12.10</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>15.72</td>
+      <td>16.44</td>
+      <td>14.95</td>
+      <td>15.47</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>22.11</td>
+      <td>22.90</td>
+      <td>21.16</td>
+      <td>21.97</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>23.44</td>
+      <td>24.50</td>
+      <td>22.25</td>
+      <td>23.21</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>25.30</td>
+      <td>26.57</td>
+      <td>24.14</td>
+      <td>25.14</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>27.10</td>
+      <td>28.44</td>
+      <td>25.53</td>
+      <td>26.70</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>28.61</td>
+      <td>30.17</td>
+      <td>27.14</td>
+      <td>28.02</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>30.97</td>
+      <td>33.10</td>
+      <td>28.37</td>
+      <td>31.29</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>34.96</td>
+      <td>37.95</td>
+      <td>31.91</td>
+      <td>34.60</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>44.15</td>
+      <td>45.73</td>
+      <td>41.10</td>
+      <td>41.97</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>82.69</td>
+      <td>85.47</td>
+      <td>70.37</td>
+      <td>82.69</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2021</th>
+      <th>0.00</th>
+      <td>15.02</td>
+      <td>15.54</td>
+      <td>14.10</td>
+      <td>15.01</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>16.27</td>
+      <td>16.98</td>
+      <td>15.68</td>
+      <td>16.18</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>16.96</td>
+      <td>17.65</td>
+      <td>16.14</td>
+      <td>16.67</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>17.43</td>
+      <td>18.18</td>
+      <td>16.71</td>
+      <td>17.28</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>18.00</td>
+      <td>19.05</td>
+      <td>17.21</td>
+      <td>17.91</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>18.74</td>
+      <td>19.92</td>
+      <td>17.74</td>
+      <td>18.69</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>19.85</td>
+      <td>21.34</td>
+      <td>18.73</td>
+      <td>19.58</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>21.54</td>
+      <td>22.66</td>
+      <td>19.86</td>
+      <td>21.01</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>22.56</td>
+      <td>23.89</td>
+      <td>21.36</td>
+      <td>21.97</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>24.22</td>
+      <td>26.56</td>
+      <td>22.55</td>
+      <td>24.07</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>35.16</td>
+      <td>37.51</td>
+      <td>29.24</td>
+      <td>37.21</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2022</th>
+      <th>0.00</th>
+      <td>16.57</td>
+      <td>17.81</td>
+      <td>16.34</td>
+      <td>16.60</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>20.61</td>
+      <td>21.32</td>
+      <td>19.78</td>
+      <td>20.31</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>22.06</td>
+      <td>22.86</td>
+      <td>21.21</td>
+      <td>21.67</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>23.17</td>
+      <td>24.03</td>
+      <td>22.06</td>
+      <td>22.79</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>24.27</td>
+      <td>25.33</td>
+      <td>23.02</td>
+      <td>23.93</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>25.54</td>
+      <td>26.62</td>
+      <td>24.38</td>
+      <td>25.47</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>26.88</td>
+      <td>28.07</td>
+      <td>25.61</td>
+      <td>26.30</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>28.42</td>
+      <td>29.82</td>
+      <td>26.93</td>
+      <td>28.11</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>30.27</td>
+      <td>32.01</td>
+      <td>28.56</td>
+      <td>29.92</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>31.90</td>
+      <td>33.87</td>
+      <td>30.06</td>
+      <td>31.62</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>37.50</td>
+      <td>38.94</td>
+      <td>33.11</td>
+      <td>36.45</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2023</th>
+      <th>0.00</th>
+      <td>11.96</td>
+      <td>12.46</td>
+      <td>11.81</td>
+      <td>12.07</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>13.28</td>
+      <td>13.75</td>
+      <td>12.87</td>
+      <td>13.08</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>14.01</td>
+      <td>14.30</td>
+      <td>13.50</td>
+      <td>13.73</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>14.49</td>
+      <td>14.94</td>
+      <td>13.94</td>
+      <td>14.30</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>15.77</td>
+      <td>16.60</td>
+      <td>14.93</td>
+      <td>15.66</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>16.96</td>
+      <td>17.79</td>
+      <td>16.35</td>
+      <td>16.94</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>17.87</td>
+      <td>18.79</td>
+      <td>17.07</td>
+      <td>17.70</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>19.06</td>
+      <td>19.81</td>
+      <td>18.18</td>
+      <td>18.71</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>19.74</td>
+      <td>20.60</td>
+      <td>18.89</td>
+      <td>19.59</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>21.56</td>
+      <td>21.98</td>
+      <td>20.23</td>
+      <td>20.96</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>27.77</td>
+      <td>30.81</td>
+      <td>24.00</td>
+      <td>26.52</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2024</th>
+      <th>0.00</th>
+      <td>11.53</td>
+      <td>12.23</td>
+      <td>10.62</td>
+      <td>11.86</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>12.79</td>
+      <td>13.13</td>
+      <td>12.36</td>
+      <td>12.63</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>13.20</td>
+      <td>13.56</td>
+      <td>12.84</td>
+      <td>13.06</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>13.68</td>
+      <td>14.10</td>
+      <td>13.26</td>
+      <td>13.45</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>14.17</td>
+      <td>14.62</td>
+      <td>13.61</td>
+      <td>14.03</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>14.90</td>
+      <td>15.41</td>
+      <td>14.13</td>
+      <td>14.63</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>15.47</td>
+      <td>16.47</td>
+      <td>14.86</td>
+      <td>15.38</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>16.33</td>
+      <td>17.47</td>
+      <td>15.56</td>
+      <td>16.31</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>17.61</td>
+      <td>19.30</td>
+      <td>16.68</td>
+      <td>18.02</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>20.44</td>
+      <td>21.14</td>
+      <td>18.91</td>
+      <td>19.89</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>33.71</td>
+      <td>65.73</td>
+      <td>24.02</td>
+      <td>38.57</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2025</th>
+      <th>0.00</th>
+      <td>14.09</td>
+      <td>14.16</td>
+      <td>13.38</td>
+      <td>13.47</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>15.15</td>
+      <td>15.80</td>
+      <td>14.74</td>
+      <td>15.04</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>15.88</td>
+      <td>16.50</td>
+      <td>15.28</td>
+      <td>15.72</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>16.40</td>
+      <td>17.09</td>
+      <td>15.77</td>
+      <td>16.31</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>16.79</td>
+      <td>17.48</td>
+      <td>16.19</td>
+      <td>16.64</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>17.45</td>
+      <td>18.21</td>
+      <td>16.61</td>
+      <td>17.20</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>18.25</td>
+      <td>19.31</td>
+      <td>17.42</td>
+      <td>17.96</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>19.52</td>
+      <td>21.01</td>
+      <td>18.23</td>
+      <td>19.13</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>21.16</td>
+      <td>22.84</td>
+      <td>19.57</td>
+      <td>21.21</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>24.57</td>
+      <td>26.37</td>
+      <td>23.29</td>
+      <td>24.66</td>
+    </tr>
+    <tr>
+      <th>1.00</th>
+      <td>60.13</td>
+      <td>60.13</td>
+      <td>38.58</td>
+      <td>52.33</td>
+    </tr>
+    <tr>
+      <th rowspan="11" valign="top">2026</th>
+      <th>0.00</th>
+      <td>14.15</td>
+      <td>14.58</td>
+      <td>13.80</td>
+      <td>14.21</td>
+    </tr>
+    <tr>
+      <th>0.10</th>
+      <td>15.35</td>
+      <td>15.67</td>
+      <td>14.93</td>
+      <td>15.14</td>
+    </tr>
+    <tr>
+      <th>0.20</th>
+      <td>15.86</td>
+      <td>16.36</td>
+      <td>15.30</td>
+      <td>15.71</td>
+    </tr>
+    <tr>
+      <th>0.30</th>
+      <td>16.25</td>
+      <td>16.93</td>
+      <td>15.72</td>
+      <td>16.30</td>
+    </tr>
+    <tr>
+      <th>0.40</th>
+      <td>17.09</td>
+      <td>17.83</td>
+      <td>16.25</td>
+      <td>16.88</td>
+    </tr>
+    <tr>
+      <th>0.50</th>
+      <td>17.63</td>
+      <td>18.91</td>
+      <td>16.85</td>
+      <td>17.48</td>
+    </tr>
+    <tr>
+      <th>0.60</th>
+      <td>18.39</td>
+      <td>19.51</td>
+      <td>17.49</td>
+      <td>18.38</td>
+    </tr>
+    <tr>
+      <th>0.70</th>
+      <td>19.25</td>
+      <td>20.79</td>
+      <td>18.03</td>
+      <td>19.11</td>
+    </tr>
+    <tr>
+      <th>0.80</th>
+      <td>21.01</td>
+      <td>22.33</td>
+      <td>19.24</td>
+      <td>20.69</td>
+    </tr>
+    <tr>
+      <th>0.90</th>
+      <td>24.80</td>
+      <td>27.44</td>
+      <td>23.11</td>
+      <td>24.78</td>
     </tr>
     <tr>
       <th>1.00</th>
       <td>35.12</td>
-      <td>35.30</td>
-      <td>24.76</td>
-      <td>29.49</td>
+      <td>40.03</td>
+      <td>29.33</td>
+      <td>35.89</td>
     </tr>
   </tbody>
 </table>
-<p>407 rows × 4 columns</p>
 </div>
 
 
-
-```python
-# Copy this <!-- INSERT_01_VIX_Deciles_By_Year_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="01_VIX_Deciles_By_Year.md", 
-    content=vix_deciles_by_year.to_markdown(floatfmt=".2f"),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 01_VIX_Deciles_By_Year.md
-
+And then comparing last year to the current year:
 
 
 ```python
@@ -2285,1540 +4997,80 @@ display(vix_deciles_current_year)
   <tbody>
     <tr>
       <th>0.00</th>
-      <td>14.85</td>
-      <td>15.21</td>
-      <td>14.43</td>
-      <td>14.49</td>
+      <td>14.15</td>
+      <td>14.58</td>
+      <td>13.80</td>
+      <td>14.21</td>
     </tr>
     <tr>
       <th>0.10</th>
-      <td>15.51</td>
-      <td>15.96</td>
-      <td>14.89</td>
-      <td>15.40</td>
+      <td>15.35</td>
+      <td>15.67</td>
+      <td>14.93</td>
+      <td>15.14</td>
     </tr>
     <tr>
       <th>0.20</th>
-      <td>16.05</td>
-      <td>16.61</td>
+      <td>15.86</td>
+      <td>16.36</td>
       <td>15.30</td>
-      <td>16.05</td>
+      <td>15.71</td>
     </tr>
     <tr>
       <th>0.30</th>
-      <td>16.64</td>
-      <td>18.09</td>
-      <td>16.05</td>
-      <td>16.71</td>
+      <td>16.25</td>
+      <td>16.93</td>
+      <td>15.72</td>
+      <td>16.30</td>
     </tr>
     <tr>
       <th>0.40</th>
-      <td>17.89</td>
-      <td>19.78</td>
-      <td>16.78</td>
-      <td>17.68</td>
+      <td>17.09</td>
+      <td>17.83</td>
+      <td>16.25</td>
+      <td>16.88</td>
     </tr>
     <tr>
       <th>0.50</th>
-      <td>19.30</td>
-      <td>20.90</td>
-      <td>17.68</td>
-      <td>18.86</td>
+      <td>17.63</td>
+      <td>18.91</td>
+      <td>16.85</td>
+      <td>17.48</td>
     </tr>
     <tr>
       <th>0.60</th>
-      <td>19.95</td>
-      <td>21.44</td>
-      <td>18.89</td>
-      <td>20.20</td>
+      <td>18.39</td>
+      <td>19.51</td>
+      <td>17.49</td>
+      <td>18.38</td>
     </tr>
     <tr>
       <th>0.70</th>
-      <td>21.48</td>
-      <td>22.97</td>
-      <td>19.78</td>
-      <td>21.02</td>
+      <td>19.25</td>
+      <td>20.79</td>
+      <td>18.03</td>
+      <td>19.11</td>
     </tr>
     <tr>
       <th>0.80</th>
-      <td>24.39</td>
-      <td>25.48</td>
-      <td>21.63</td>
-      <td>23.53</td>
+      <td>21.01</td>
+      <td>22.33</td>
+      <td>19.24</td>
+      <td>20.69</td>
     </tr>
     <tr>
       <th>0.90</th>
-      <td>24.83</td>
-      <td>27.46</td>
-      <td>23.45</td>
-      <td>25.04</td>
+      <td>24.80</td>
+      <td>27.44</td>
+      <td>23.11</td>
+      <td>24.78</td>
     </tr>
     <tr>
       <th>1.00</th>
       <td>35.12</td>
-      <td>35.30</td>
-      <td>24.76</td>
-      <td>29.49</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-
-
-
-```python
-# Copy this <!-- INSERT_01_Last_Year_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="01_Last_Year.md", 
-    content=f"{last_year}",
-    output_type="markdown",
-)
-
-# Copy this <!-- INSERT_01_VIX_Deciles_Last_Year_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="01_VIX_Deciles_Last_Year.md", 
-    content=vix_deciles_last_year.to_markdown(floatfmt=".2f"),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 01_Last_Year.md
-    ✅ Exported and tracked: 01_VIX_Deciles_Last_Year.md
-
-
-
-```python
-# Copy this <!-- INSERT_01_Current_Year_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="01_Current_Year.md", 
-    content=f"{current_year}",
-    output_type="markdown",
-)
-
-# Copy this <!-- INSERT_01_VIX_Deciles_Current_Year_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file,
-    md_filename="01_VIX_Deciles_Current_Year.md",
-    content=vix_deciles_current_year.to_markdown(floatfmt=".2f"),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 01_Current_Year.md
-    ✅ Exported and tracked: 01_VIX_Deciles_Current_Year.md
-
-
-## Time Between Levels
-
-
-```python
-import pandas as pd
-import math
-from typing import Literal
-
-Op = Literal["==", ">=", ">", "<=", "<"]
-
-def compare(value: float, threshold: float, op: Op) -> bool:
-    if op == "==":
-        return value == threshold
-    if op == ">=":
-        return value >= threshold
-    if op == ">":
-        return value > threshold
-    if op == "<=":
-        return value <= threshold
-    if op == "<":
-        return value < threshold
-    raise ValueError(f"Unsupported op: {op}")
-
-def compute_waits(
-    df: pd.DataFrame,
-    high_col: str = "High",
-    trigger_a: float = 20.0,
-    trigger_b: float = 20.0,
-    op_a: Op = ">=",
-    op_b: Op = ">=",
-    strictly_after: bool = True,
-) -> pd.DataFrame:
-    """
-    For each day i where df[high_col] op_a trigger_a, find the next day j
-    (j > i if strictly_after else j >= i) where df[high_col] op_b trigger_b.
-    """
-    df = df.sort_index()
-    idx = df.index
-    highs = df[high_col].values
-    n = len(df)
-
-    rows = []
-    for i in range(n):
-        if compare(highs[i], trigger_a, op_a):
-            start_j = i + 1 if strictly_after else i
-            j_found = None
-            for j in range(start_j, n):
-                if compare(highs[j], trigger_b, op_b):
-                    j_found = j
-                    break
-
-            if j_found is None:
-                next_date = pd.NaT if isinstance(idx, pd.DatetimeIndex) else None
-                next_high = math.nan
-                wait_td = math.nan
-                wait_cd = math.nan
-            else:
-                next_date = idx[j_found]
-                next_high = float(highs[j_found])
-                wait_td = j_found - i
-                if isinstance(idx, pd.DatetimeIndex):
-                    wait_cd = (idx[j_found].normalize() - idx[i].normalize()).days
-                else:
-                    wait_cd = math.nan
-
-            rows.append(
-                {
-                    "date_a": idx[i],
-                    "high_at_a": float(highs[i]),
-                    "date_b": next_date,
-                    "high_at_b": next_high,
-                    "wait_trading_days": wait_td,
-                    "wait_calendar_days": wait_cd,
-                }
-            )
-
-    return pd.DataFrame(rows)
-
-```
-
-
-```python
-# When daily high <= 15, how long until next daily high >= 20?
-res_lt15_to_gt20 = compute_waits(
-    df=vix,
-    high_col="High", 
-    trigger_a=15, 
-    trigger_b=20, 
-    op_a="<=", 
-    op_b=">=",
-    strictly_after=True,
-)
-
-res_lt15_to_gt20
-```
-
-
-
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>date_a</th>
-      <th>high_at_a</th>
-      <th>date_b</th>
-      <th>high_at_b</th>
-      <th>wait_trading_days</th>
-      <th>wait_calendar_days</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>0</th>
-      <td>1990-06-21</td>
-      <td>14.72</td>
-      <td>1990-07-23</td>
-      <td>23.68</td>
-      <td>21</td>
-      <td>32</td>
-    </tr>
-    <tr>
-      <th>1</th>
-      <td>1991-03-14</td>
-      <td>14.94</td>
-      <td>1991-04-09</td>
-      <td>20.12</td>
-      <td>17</td>
-      <td>26</td>
-    </tr>
-    <tr>
-      <th>2</th>
-      <td>1991-03-15</td>
-      <td>14.90</td>
-      <td>1991-04-09</td>
-      <td>20.12</td>
-      <td>16</td>
-      <td>25</td>
-    </tr>
-    <tr>
-      <th>3</th>
-      <td>1991-08-13</td>
-      <td>14.73</td>
-      <td>1991-08-19</td>
-      <td>21.19</td>
-      <td>4</td>
-      <td>6</td>
-    </tr>
-    <tr>
-      <th>4</th>
-      <td>1991-08-22</td>
-      <td>14.59</td>
-      <td>1991-11-15</td>
-      <td>21.18</td>
-      <td>60</td>
-      <td>85</td>
-    </tr>
-    <tr>
-      <th>...</th>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-    </tr>
-    <tr>
-      <th>2530</th>
-      <td>2025-09-12</td>
-      <td>14.97</td>
-      <td>2025-10-10</td>
-      <td>22.44</td>
-      <td>20</td>
-      <td>28</td>
-    </tr>
-    <tr>
-      <th>2531</th>
-      <td>2025-12-23</td>
-      <td>14.45</td>
-      <td>2026-01-20</td>
-      <td>20.99</td>
-      <td>17</td>
-      <td>28</td>
-    </tr>
-    <tr>
-      <th>2532</th>
-      <td>2025-12-24</td>
-      <td>14.16</td>
-      <td>2026-01-20</td>
-      <td>20.99</td>
-      <td>16</td>
-      <td>27</td>
-    </tr>
-    <tr>
-      <th>2533</th>
-      <td>2025-12-26</td>
-      <td>14.29</td>
-      <td>2026-01-20</td>
-      <td>20.99</td>
-      <td>15</td>
-      <td>25</td>
-    </tr>
-    <tr>
-      <th>2534</th>
-      <td>2025-12-30</td>
-      <td>14.62</td>
-      <td>2026-01-20</td>
-      <td>20.99</td>
-      <td>13</td>
-      <td>21</td>
-    </tr>
-  </tbody>
-</table>
-<p>2535 rows × 6 columns</p>
-</div>
-
-
-
-
-```python
-# Plot histogram for wait times
-import matplotlib.pyplot as plt
-
-plt.figure(figsize=(10, 6))
-plt.hist(res_lt15_to_gt20['wait_trading_days'].dropna(), bins=200, alpha=0.5, label='LT 15 to GT 20')
-plt.xlabel('Days')
-plt.ylabel('Frequency')
-plt.title('Wait Times for VIX Highs')
-plt.legend()
-plt.show()
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_34_0.png)
-    
-
-
-
-```python
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-from typing import Optional, Tuple
-
-def compute_wait_cdf(
-    waits_df: pd.DataFrame,
-    column: str = "wait_trading_days",
-) -> pd.DataFrame:
-    """
-    Compute the empirical CDF for wait times.
-
-    Returns a DataFrame with:
-      - 'wait': unique wait values (sorted)
-      - 'count': frequency for each wait
-      - 'cdf': cumulative probability P(Wait <= x)
-      - 'ccdf': complementary CDF = 1 - cdf (P(Wait > x))
-    """
-    # Drop NaNs; don't cast to int (keep original type)
-    waits = waits_df[column].dropna().to_numpy()
-    if waits.size == 0:
-        return pd.DataFrame(columns=["wait", "count", "cdf", "ccdf"])
-
-    # Unique values and counts
-    vals, counts = np.unique(waits, return_counts=True)
-    cum_counts = np.cumsum(counts)
-    n = waits.size
-    cdf = cum_counts / n
-    ccdf = 1.0 - cdf
-
-    out = pd.DataFrame(
-        {"wait": vals, "count": counts, "cdf": cdf, "ccdf": ccdf}
-    )
-    return out
-```
-
-
-```python
-cdf_df = compute_wait_cdf(
-    waits_df=res_lt15_to_gt20,
-    column="wait_trading_days")
-
-cdf_df
-
-```
-
-
-
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>wait</th>
-      <th>count</th>
-      <th>cdf</th>
-      <th>ccdf</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>0</th>
-      <td>1</td>
-      <td>1</td>
-      <td>0.00</td>
-      <td>1.00</td>
-    </tr>
-    <tr>
-      <th>1</th>
-      <td>2</td>
-      <td>7</td>
-      <td>0.00</td>
-      <td>1.00</td>
-    </tr>
-    <tr>
-      <th>2</th>
-      <td>3</td>
-      <td>11</td>
-      <td>0.01</td>
-      <td>0.99</td>
-    </tr>
-    <tr>
-      <th>3</th>
-      <td>4</td>
-      <td>15</td>
-      <td>0.01</td>
-      <td>0.99</td>
-    </tr>
-    <tr>
-      <th>4</th>
-      <td>5</td>
-      <td>15</td>
-      <td>0.02</td>
-      <td>0.98</td>
-    </tr>
-    <tr>
-      <th>...</th>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-    </tr>
-    <tr>
-      <th>461</th>
-      <td>472</td>
-      <td>1</td>
-      <td>1.00</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>462</th>
-      <td>478</td>
-      <td>1</td>
-      <td>1.00</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>463</th>
-      <td>479</td>
-      <td>1</td>
-      <td>1.00</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>464</th>
-      <td>493</td>
-      <td>1</td>
-      <td>1.00</td>
-      <td>0.00</td>
-    </tr>
-    <tr>
-      <th>465</th>
-      <td>494</td>
-      <td>1</td>
-      <td>1.00</td>
-      <td>0.00</td>
-    </tr>
-  </tbody>
-</table>
-<p>466 rows × 4 columns</p>
-</div>
-
-
-
-
-```python
-# Plot CDF
-plt.figure(figsize=(10, 6))
-plt.plot(cdf_df['wait'], cdf_df['cdf'])
-plt.title('CDF of LT 15 to GT 20')
-plt.xlabel('Wait')
-plt.ylabel('CDF')
-plt.grid()
-plt.show()
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_37_0.png)
-    
-
-
-
-```python
-import pandas as pd
-import numpy as np
-
-def empirical_hit_probabilities(
-    df: pd.DataFrame,
-    high_col: str,
-    thresholds,
-    horizons,
-) -> pd.DataFrame:
-    
-    """
-    Compute empirical probability of reaching a threshold high within given horizons.
-
-    Parameters
-    ----------
-    df : pd.DataFrame
-        Sorted daily data with a High column.
-    high_col : str
-        Name of the column with daily highs.
-    thresholds : list of floats
-        Target levels (e.g. [18,19,20,21,22]).
-    horizons : list of ints
-        Lookahead windows in trading days.
-
-    Returns
-    -------
-    pd.DataFrame
-        Rows = horizons, Cols = thresholds, entries = probability [0,1].
-    """
-
-    df = df.sort_index()
-    highs = df[high_col].values
-    n = len(highs)
-
-    probs = pd.DataFrame(index=horizons, columns=thresholds, dtype=float)
-
-    for h in horizons:
-        valid_starts = n - h  # last h days have incomplete windows
-        if valid_starts <= 0:
-            continue
-        window_max = np.array([highs[i+1:i+h+1].max() for i in range(valid_starts)])
-        # note: exclude same day (i+1:...) so it's "future" only
-        for thr in thresholds:
-            hits = (window_max >= thr).sum()
-            probs.loc[h, thr] = hits / valid_starts
-
-    return probs
-
-```
-
-
-```python
-probs = empirical_hit_probabilities(
-    df=vix, 
-    high_col="High",
-    thresholds=range(15, 35),
-    horizons=range(5, 101, 5),
-)
-
-display(probs)
-```
-
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>15</th>
-      <th>16</th>
-      <th>17</th>
-      <th>18</th>
-      <th>19</th>
-      <th>20</th>
-      <th>21</th>
-      <th>22</th>
-      <th>23</th>
-      <th>24</th>
-      <th>25</th>
-      <th>26</th>
-      <th>27</th>
-      <th>28</th>
-      <th>29</th>
-      <th>30</th>
-      <th>31</th>
-      <th>32</th>
-      <th>33</th>
-      <th>34</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>5</th>
-      <td>0.79</td>
-      <td>0.73</td>
-      <td>0.66</td>
-      <td>0.59</td>
-      <td>0.54</td>
-      <td>0.49</td>
-      <td>0.44</td>
-      <td>0.39</td>
-      <td>0.35</td>
-      <td>0.30</td>
-      <td>0.26</td>
-      <td>0.23</td>
-      <td>0.21</td>
-      <td>0.18</td>
-      <td>0.16</td>
-      <td>0.14</td>
-      <td>0.12</td>
-      <td>0.10</td>
-      <td>0.09</td>
-      <td>0.08</td>
-    </tr>
-    <tr>
-      <th>10</th>
-      <td>0.83</td>
-      <td>0.78</td>
-      <td>0.71</td>
-      <td>0.65</td>
-      <td>0.59</td>
-      <td>0.54</td>
-      <td>0.49</td>
-      <td>0.43</td>
-      <td>0.40</td>
-      <td>0.35</td>
-      <td>0.31</td>
-      <td>0.27</td>
-      <td>0.25</td>
-      <td>0.22</td>
-      <td>0.19</td>
-      <td>0.17</td>
-      <td>0.15</td>
-      <td>0.13</td>
-      <td>0.12</td>
-      <td>0.10</td>
-    </tr>
-    <tr>
-      <th>15</th>
-      <td>0.86</td>
-      <td>0.81</td>
-      <td>0.75</td>
-      <td>0.68</td>
-      <td>0.62</td>
-      <td>0.58</td>
-      <td>0.53</td>
-      <td>0.47</td>
-      <td>0.43</td>
-      <td>0.38</td>
-      <td>0.34</td>
-      <td>0.31</td>
-      <td>0.28</td>
-      <td>0.26</td>
-      <td>0.22</td>
-      <td>0.20</td>
-      <td>0.17</td>
-      <td>0.15</td>
-      <td>0.14</td>
-      <td>0.12</td>
-    </tr>
-    <tr>
-      <th>20</th>
-      <td>0.88</td>
-      <td>0.83</td>
-      <td>0.78</td>
-      <td>0.71</td>
-      <td>0.65</td>
-      <td>0.61</td>
-      <td>0.56</td>
-      <td>0.50</td>
-      <td>0.46</td>
-      <td>0.41</td>
-      <td>0.37</td>
-      <td>0.33</td>
-      <td>0.31</td>
-      <td>0.28</td>
-      <td>0.25</td>
-      <td>0.22</td>
-      <td>0.19</td>
-      <td>0.17</td>
-      <td>0.15</td>
-      <td>0.14</td>
-    </tr>
-    <tr>
-      <th>25</th>
-      <td>0.89</td>
-      <td>0.86</td>
-      <td>0.80</td>
-      <td>0.74</td>
-      <td>0.68</td>
-      <td>0.63</td>
-      <td>0.59</td>
-      <td>0.52</td>
-      <td>0.49</td>
-      <td>0.43</td>
-      <td>0.39</td>
-      <td>0.36</td>
-      <td>0.34</td>
-      <td>0.31</td>
-      <td>0.27</td>
-      <td>0.24</td>
-      <td>0.22</td>
-      <td>0.18</td>
-      <td>0.17</td>
-      <td>0.16</td>
-    </tr>
-    <tr>
-      <th>30</th>
-      <td>0.91</td>
-      <td>0.87</td>
-      <td>0.82</td>
-      <td>0.76</td>
-      <td>0.70</td>
-      <td>0.65</td>
-      <td>0.61</td>
-      <td>0.54</td>
-      <td>0.51</td>
-      <td>0.45</td>
-      <td>0.42</td>
-      <td>0.39</td>
-      <td>0.36</td>
-      <td>0.33</td>
-      <td>0.29</td>
-      <td>0.26</td>
-      <td>0.23</td>
-      <td>0.20</td>
-      <td>0.19</td>
-      <td>0.17</td>
-    </tr>
-    <tr>
-      <th>35</th>
-      <td>0.92</td>
-      <td>0.89</td>
-      <td>0.83</td>
-      <td>0.77</td>
-      <td>0.72</td>
-      <td>0.67</td>
-      <td>0.64</td>
-      <td>0.56</td>
-      <td>0.53</td>
-      <td>0.47</td>
-      <td>0.44</td>
-      <td>0.41</td>
-      <td>0.38</td>
-      <td>0.35</td>
-      <td>0.31</td>
-      <td>0.28</td>
-      <td>0.25</td>
-      <td>0.22</td>
-      <td>0.20</td>
-      <td>0.19</td>
-    </tr>
-    <tr>
-      <th>40</th>
-      <td>0.93</td>
-      <td>0.90</td>
-      <td>0.84</td>
-      <td>0.79</td>
-      <td>0.74</td>
-      <td>0.69</td>
-      <td>0.66</td>
-      <td>0.58</td>
-      <td>0.55</td>
-      <td>0.49</td>
-      <td>0.46</td>
-      <td>0.42</td>
-      <td>0.40</td>
-      <td>0.37</td>
-      <td>0.33</td>
-      <td>0.29</td>
-      <td>0.27</td>
-      <td>0.23</td>
-      <td>0.22</td>
-      <td>0.20</td>
-    </tr>
-    <tr>
-      <th>45</th>
-      <td>0.94</td>
-      <td>0.91</td>
-      <td>0.86</td>
-      <td>0.80</td>
-      <td>0.75</td>
-      <td>0.71</td>
-      <td>0.67</td>
-      <td>0.60</td>
-      <td>0.57</td>
-      <td>0.51</td>
-      <td>0.47</td>
-      <td>0.44</td>
-      <td>0.42</td>
-      <td>0.39</td>
-      <td>0.34</td>
-      <td>0.31</td>
-      <td>0.28</td>
-      <td>0.25</td>
-      <td>0.23</td>
-      <td>0.21</td>
-    </tr>
-    <tr>
-      <th>50</th>
-      <td>0.94</td>
-      <td>0.92</td>
-      <td>0.86</td>
-      <td>0.81</td>
-      <td>0.77</td>
-      <td>0.72</td>
-      <td>0.69</td>
-      <td>0.61</td>
-      <td>0.58</td>
-      <td>0.52</td>
-      <td>0.49</td>
-      <td>0.46</td>
-      <td>0.44</td>
-      <td>0.41</td>
-      <td>0.36</td>
-      <td>0.32</td>
-      <td>0.30</td>
-      <td>0.26</td>
-      <td>0.24</td>
-      <td>0.23</td>
-    </tr>
-    <tr>
-      <th>55</th>
-      <td>0.95</td>
-      <td>0.93</td>
-      <td>0.87</td>
-      <td>0.82</td>
-      <td>0.78</td>
-      <td>0.74</td>
-      <td>0.71</td>
-      <td>0.63</td>
-      <td>0.60</td>
-      <td>0.53</td>
-      <td>0.50</td>
-      <td>0.47</td>
-      <td>0.45</td>
-      <td>0.42</td>
-      <td>0.37</td>
-      <td>0.34</td>
-      <td>0.31</td>
-      <td>0.27</td>
-      <td>0.26</td>
-      <td>0.24</td>
-    </tr>
-    <tr>
-      <th>60</th>
-      <td>0.95</td>
-      <td>0.93</td>
-      <td>0.88</td>
-      <td>0.83</td>
-      <td>0.80</td>
-      <td>0.75</td>
-      <td>0.72</td>
-      <td>0.64</td>
-      <td>0.61</td>
-      <td>0.54</td>
-      <td>0.52</td>
-      <td>0.49</td>
-      <td>0.47</td>
-      <td>0.43</td>
-      <td>0.38</td>
-      <td>0.35</td>
-      <td>0.32</td>
-      <td>0.29</td>
-      <td>0.27</td>
-      <td>0.25</td>
-    </tr>
-    <tr>
-      <th>65</th>
-      <td>0.96</td>
-      <td>0.94</td>
-      <td>0.89</td>
-      <td>0.84</td>
-      <td>0.81</td>
-      <td>0.77</td>
-      <td>0.74</td>
-      <td>0.65</td>
-      <td>0.62</td>
-      <td>0.55</td>
-      <td>0.53</td>
-      <td>0.50</td>
-      <td>0.48</td>
-      <td>0.45</td>
-      <td>0.40</td>
-      <td>0.37</td>
-      <td>0.34</td>
-      <td>0.30</td>
-      <td>0.28</td>
-      <td>0.26</td>
-    </tr>
-    <tr>
-      <th>70</th>
-      <td>0.96</td>
-      <td>0.94</td>
-      <td>0.90</td>
-      <td>0.85</td>
-      <td>0.82</td>
-      <td>0.78</td>
-      <td>0.75</td>
-      <td>0.66</td>
-      <td>0.64</td>
-      <td>0.56</td>
-      <td>0.54</td>
-      <td>0.51</td>
-      <td>0.50</td>
-      <td>0.46</td>
-      <td>0.41</td>
-      <td>0.38</td>
-      <td>0.35</td>
-      <td>0.31</td>
-      <td>0.29</td>
-      <td>0.27</td>
-    </tr>
-    <tr>
-      <th>75</th>
-      <td>0.97</td>
-      <td>0.95</td>
-      <td>0.91</td>
-      <td>0.86</td>
-      <td>0.83</td>
-      <td>0.79</td>
-      <td>0.77</td>
-      <td>0.67</td>
-      <td>0.65</td>
-      <td>0.57</td>
-      <td>0.55</td>
-      <td>0.53</td>
-      <td>0.51</td>
-      <td>0.47</td>
-      <td>0.42</td>
-      <td>0.39</td>
-      <td>0.36</td>
-      <td>0.32</td>
-      <td>0.30</td>
-      <td>0.29</td>
-    </tr>
-    <tr>
-      <th>80</th>
-      <td>0.97</td>
-      <td>0.95</td>
-      <td>0.91</td>
-      <td>0.87</td>
-      <td>0.84</td>
-      <td>0.80</td>
-      <td>0.78</td>
-      <td>0.68</td>
-      <td>0.66</td>
-      <td>0.58</td>
-      <td>0.56</td>
-      <td>0.54</td>
-      <td>0.52</td>
-      <td>0.48</td>
-      <td>0.43</td>
-      <td>0.41</td>
-      <td>0.37</td>
-      <td>0.33</td>
-      <td>0.31</td>
-      <td>0.30</td>
-    </tr>
-    <tr>
-      <th>85</th>
-      <td>0.97</td>
-      <td>0.96</td>
-      <td>0.92</td>
-      <td>0.87</td>
-      <td>0.84</td>
-      <td>0.80</td>
-      <td>0.79</td>
-      <td>0.69</td>
-      <td>0.67</td>
-      <td>0.59</td>
-      <td>0.57</td>
-      <td>0.55</td>
-      <td>0.53</td>
-      <td>0.49</td>
-      <td>0.44</td>
-      <td>0.42</td>
-      <td>0.39</td>
-      <td>0.34</td>
-      <td>0.32</td>
-      <td>0.31</td>
-    </tr>
-    <tr>
-      <th>90</th>
-      <td>0.98</td>
-      <td>0.96</td>
-      <td>0.92</td>
-      <td>0.88</td>
-      <td>0.85</td>
-      <td>0.81</td>
-      <td>0.80</td>
-      <td>0.70</td>
-      <td>0.68</td>
-      <td>0.60</td>
-      <td>0.58</td>
-      <td>0.56</td>
-      <td>0.54</td>
-      <td>0.50</td>
-      <td>0.45</td>
-      <td>0.43</td>
-      <td>0.40</td>
-      <td>0.36</td>
-      <td>0.33</td>
-      <td>0.32</td>
-    </tr>
-    <tr>
-      <th>95</th>
-      <td>0.98</td>
-      <td>0.97</td>
-      <td>0.93</td>
-      <td>0.88</td>
-      <td>0.85</td>
-      <td>0.82</td>
-      <td>0.81</td>
-      <td>0.71</td>
-      <td>0.69</td>
-      <td>0.61</td>
-      <td>0.59</td>
-      <td>0.57</td>
-      <td>0.55</td>
-      <td>0.51</td>
-      <td>0.46</td>
-      <td>0.44</td>
-      <td>0.41</td>
-      <td>0.37</td>
-      <td>0.35</td>
-      <td>0.33</td>
-    </tr>
-    <tr>
-      <th>100</th>
-      <td>0.98</td>
-      <td>0.97</td>
-      <td>0.93</td>
-      <td>0.89</td>
-      <td>0.86</td>
-      <td>0.83</td>
-      <td>0.82</td>
-      <td>0.72</td>
-      <td>0.69</td>
-      <td>0.62</td>
-      <td>0.60</td>
-      <td>0.58</td>
-      <td>0.56</td>
-      <td>0.52</td>
-      <td>0.47</td>
-      <td>0.45</td>
-      <td>0.42</td>
-      <td>0.38</td>
-      <td>0.36</td>
-      <td>0.34</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-
-
-
-```python
-import pandas as pd
-import numpy as np
-
-def conditional_hit_probabilities(
-    df: pd.DataFrame,
-    today_high: float,
-    high_col: str,
-    thresholds,
-    horizons,
-    tolerance: float,  # how close history must be to today's high
-) -> pd.DataFrame:
-    
-    """
-    Conditional probability of hitting thresholds within horizons,
-    given today's high is near `today_high`.
-
-    Parameters
-    ----------
-    df : pd.DataFrame
-        Daily data with highs.
-    today_high : float
-        Today's observed high.
-    high_col : str
-        Column containing the daily highs.
-    thresholds : list of floats
-        Target levels to evaluate (e.g., [18,19,20,...]).
-    horizons : list of ints
-        Lookahead windows (in trading days).
-    tolerance : float
-        Acceptable deviation from today's high when finding historical analogues.
-
-    Returns
-    -------
-    pd.DataFrame
-        Probabilities indexed by horizon (rows) and thresholds (columns).
-    """
-    
-    df = df.sort_index()
-    highs = df[high_col].values
-    n = len(highs)
-
-    # Find indices where the high ~ today's high
-    candidates = np.where((highs >= today_high - tolerance) & (highs <= today_high + tolerance))[0]
-    if len(candidates) == 0:
-        raise ValueError("No historical days found within tolerance of today's high")
-
-    probs = pd.DataFrame(index=horizons, columns=thresholds, dtype=float)
-
-    for h in horizons:
-        valid_hits = 0
-        total = 0
-        for i in candidates:
-            if i + h < n:  # need full window
-                window_max = highs[i+1:i+h+1].max()  # strictly future days
-                for thr in thresholds:
-                    if np.isnan(probs.loc[h, thr]):
-                        probs.loc[h, thr] = 0.0
-                    if window_max >= thr:
-                        probs.loc[h, thr] += 1
-                total += 1
-        if total > 0:
-            probs.loc[h] /= total  # normalize to probability
-        else:
-            probs.loc[h] = np.nan  # no valid examples
-
-    return probs
-
-```
-
-
-```python
-# Get yesterday's high as an example
-yesterday = vix.iloc[-2]
-yesterday_high = vix['High'].iloc[-2]
-
-display(yesterday)
-display(yesterday_high)
-
-cond_probs = conditional_hit_probabilities(
-    df=vix,
-    today_high=yesterday_high,
-    high_col="High",
-    thresholds=range(15, 31),
-    horizons=range(5, 71, 5),
-    tolerance=0.25
-)
-
-display(cond_probs)
-```
-
-
-    Close   24.06
-    High    27.52
-    Low     23.54
-    Open    25.60
-    Name: 2026-03-19 00:00:00, dtype: float64
-
-
-
-    np.float64(27.52000045776367)
-
-
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>15</th>
-      <th>16</th>
-      <th>17</th>
-      <th>18</th>
-      <th>19</th>
-      <th>20</th>
-      <th>21</th>
-      <th>22</th>
-      <th>23</th>
-      <th>24</th>
-      <th>25</th>
-      <th>26</th>
-      <th>27</th>
-      <th>28</th>
-      <th>29</th>
-      <th>30</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>5</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.98</td>
-      <td>0.94</td>
-      <td>0.84</td>
-      <td>0.75</td>
-      <td>0.60</td>
-      <td>0.46</td>
-      <td>0.41</td>
-    </tr>
-    <tr>
-      <th>10</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.99</td>
-      <td>0.95</td>
-      <td>0.86</td>
-      <td>0.81</td>
-      <td>0.70</td>
-      <td>0.56</td>
-      <td>0.50</td>
-    </tr>
-    <tr>
-      <th>15</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.96</td>
-      <td>0.89</td>
-      <td>0.82</td>
-      <td>0.74</td>
-      <td>0.61</td>
-      <td>0.55</td>
-    </tr>
-    <tr>
-      <th>20</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.96</td>
-      <td>0.89</td>
-      <td>0.82</td>
-      <td>0.76</td>
-      <td>0.62</td>
-      <td>0.56</td>
-    </tr>
-    <tr>
-      <th>25</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.91</td>
-      <td>0.86</td>
-      <td>0.79</td>
-      <td>0.64</td>
-      <td>0.57</td>
-    </tr>
-    <tr>
-      <th>30</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.93</td>
-      <td>0.89</td>
-      <td>0.81</td>
-      <td>0.66</td>
-      <td>0.60</td>
-    </tr>
-    <tr>
-      <th>35</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.94</td>
-      <td>0.90</td>
-      <td>0.85</td>
-      <td>0.70</td>
-      <td>0.62</td>
-    </tr>
-    <tr>
-      <th>40</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.94</td>
-      <td>0.90</td>
-      <td>0.86</td>
-      <td>0.76</td>
-      <td>0.65</td>
-    </tr>
-    <tr>
-      <th>45</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.94</td>
-      <td>0.90</td>
-      <td>0.86</td>
-      <td>0.78</td>
-      <td>0.68</td>
-    </tr>
-    <tr>
-      <th>50</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.94</td>
-      <td>0.90</td>
-      <td>0.86</td>
-      <td>0.78</td>
-      <td>0.70</td>
-    </tr>
-    <tr>
-      <th>55</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.94</td>
-      <td>0.91</td>
-      <td>0.88</td>
-      <td>0.78</td>
-      <td>0.70</td>
-    </tr>
-    <tr>
-      <th>60</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.94</td>
-      <td>0.91</td>
-      <td>0.88</td>
-      <td>0.78</td>
-      <td>0.70</td>
-    </tr>
-    <tr>
-      <th>65</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.94</td>
-      <td>0.91</td>
-      <td>0.88</td>
-      <td>0.79</td>
-      <td>0.70</td>
-    </tr>
-    <tr>
-      <th>70</th>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>1.00</td>
-      <td>0.99</td>
-      <td>0.94</td>
-      <td>0.93</td>
-      <td>0.89</td>
-      <td>0.80</td>
-      <td>0.71</td>
+      <td>40.03</td>
+      <td>29.33</td>
+      <td>35.89</td>
     </tr>
   </tbody>
 </table>
@@ -3828,6 +5080,8 @@ display(cond_probs)
 ## Plots - VIX
 
 ### Histogram Distribution - VIX
+
+A quick histogram gives us the distribution for the entire dataset, along with the levels for the mean minus 1 standard deviation, mean, mean plus 1 standard deviation, mean plus 2 standard deviations, mean plus 3 standard deviations, and mean plus 4 standard deviations:
 
 
 ```python
@@ -3875,18 +5129,19 @@ plt.tight_layout()
 plt.grid(True, linestyle='--', alpha=0.7)
 plt.legend()
 
-# Save figure and display plot
-plt.savefig("01_Histogram+Mean+SD.png", dpi=300, bbox_inches="tight")
+# Display plot
 plt.show()
 ```
 
 
     
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_44_0.png)
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_39_0.png)
     
 
 
 ### Historical Data - VIX
+
+Here's two plots for the dataset. The first covers 1990 - 2009, and the second 2010 - Present. This is the daily high level:
 
 
 ```python
@@ -3899,6 +5154,7 @@ plot_time_series(
     x_label="Date",
     x_format="Year",
     x_tick_spacing=1,
+    x_tick_start=None,
     x_tick_rotation=30,
     y_label="VIX",
     y_format="Decimal",
@@ -3907,14 +5163,13 @@ plot_time_series(
     y_tick_rotation=0,
     grid=True,
     legend=True,
-    export_plot=True,
-    plot_file_name="01_VIX_Plot_1990-2009",
+    export_plot=False,
 )
 ```
 
 
     
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_46_0.png)
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_42_0.png)
     
 
 
@@ -3929,6 +5184,7 @@ plot_time_series(
     x_label="Date",
     x_format="Year",
     x_tick_spacing=1,
+    x_tick_start=None,
     x_tick_rotation=30,
     y_label="VIX",
     y_format="Decimal",
@@ -3937,8 +5193,41 @@ plot_time_series(
     y_tick_rotation=0,
     grid=True,
     legend=True,
-    export_plot=True,
-    plot_file_name="01_VIX_Plot_2010-Present",
+    export_plot=False,
+)
+```
+
+
+    
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_43_0.png)
+    
+
+
+From these plots, we can see the following:
+
+* The VIX has really only jumped above 50 several times (GFC, COVID, recently in August of 2024)
+* The highest levels (> 80) occured only during the GFC & COVID
+* Interestingly, the VIX did not ever get above 50 during the .com bubble
+
+### Stats By Year - VIX
+
+Here's the plot for the mean OHLC values for the VIX by year:
+
+
+```python
+plot_stats(
+    stats_df=vix_stats_by_year,
+    plot_columns=["Open_mean", "High_mean", "Low_mean", "Close_mean"],
+    title="VIX Mean OHLC By Year",
+    x_label="Year",
+    x_tick_rotation=30,
+    x_tick_spacing=2,
+    y_label="Price",
+    y_tick_spacing=2,
+    grid=True,
+    legend=True,
+    export_plot=False,
+    plot_file_name=None,
 )
 ```
 
@@ -3948,93 +5237,9 @@ plot_time_series(
     
 
 
-
-```python
-plot_time_series(
-    df=vix,
-    plot_start_date="2024-01-01",
-    plot_end_date=None,
-    plot_columns=["High", "Low"],
-    title="CBOE Volatility Index (VIX), 2024 - Present",
-    x_label="Date",
-    x_format="Year",
-    x_tick_spacing=1,
-    x_tick_rotation=30,
-    y_label="VIX",
-    y_format="Decimal",
-    y_format_decimal_places=0,
-    y_tick_spacing=5,
-    y_tick_rotation=0,
-    grid=True,
-    legend=True,
-    export_plot=True,
-    plot_file_name="01_VIX_Plot_2024-Present",
-)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_48_0.png)
-    
-
-
-
-```python
-plot_time_series(
-    df=vix,
-    plot_start_date="2025-01-01",
-    plot_end_date=None,
-    plot_columns=["High", "Low"],
-    title="CBOE Volatility Index (VIX), 2025 - Present",
-    x_label="Date",
-    x_format="Year",
-    x_tick_spacing=1,
-    x_tick_rotation=30,
-    y_label="VIX",
-    y_format="Decimal",
-    y_format_decimal_places=0,
-    y_tick_spacing=5,
-    y_tick_rotation=0,
-    grid=True,
-    legend=True,
-    export_plot=True,
-    plot_file_name="01_VIX_Plot_2025-Present",
-)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_49_0.png)
-    
-
-
-### Stats By Year - VIX
-
-
-```python
-plot_stats(
-    stats_df=vix_stats_by_year,
-    plot_columns=["Open_mean", "High_mean", "Low_mean", "Close_mean"],
-    title="VIX Mean OHLC By Year",
-    x_label="Year",
-    x_rotation=30,
-    x_tick_spacing=2,
-    y_label="Price",
-    y_tick_spacing=2,
-    grid=True,
-    legend=True,
-    export_plot=True,
-    plot_file_name="01_VIX_Stats_By_Year"
-)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_51_0.png)
-    
-
-
 ### Stats By Month - VIX
+
+Here's the plot for the mean OHLC values for the VIX by month:
 
 
 ```python
@@ -4043,26 +5248,34 @@ plot_stats(
     plot_columns=["Open_mean", "High_mean", "Low_mean", "Close_mean"],
     title="VIX Mean OHLC By Month",
     x_label="Month",
-    x_rotation=0,
+    x_tick_rotation=0,
     x_tick_spacing=1,
     y_label="Price",
     y_tick_spacing=1,
     grid=True,
     legend=True,
-    export_plot=True,
-    plot_file_name="01_VIX_Stats_By_Month"
+    export_plot=False,
+    plot_file_name=None,
 )
 ```
 
 
     
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_53_0.png)
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_50_0.png)
     
 
 
-## Data Overview - VVIX
+## Data Overview (VVIX)
+
+Before moving on to generating a signal, let's run the above data overview code again, but this time for the CBOE VVIX. From the [CBOE VVIX website](https://www.cboe.com/us/indices/dashboard/vvix/):
+
+"Volatility is often called a new asset class, and every asset class deserves its own volatility index.  The Cboe VVIX IndexSM represents the expected volatility of the VIX®.  VVIX derives the expected 30-day volatility of VIX by applying the VIX algorithm to VIX options."
+
+Looking at the statistics of the VVIX should give us an idea of the volatility of the VIX.
 
 ### Acquire CBOE VVIX Data
+
+First, let's get the data:
 
 
 ```python
@@ -4070,8 +5283,8 @@ yf_pull_data(
     base_directory=DATA_DIR,
     ticker="^VVIX",
     adjusted=True,
-    source="Yahoo_Finance", 
-    asset_class="Indices", 
+    source="Yahoo_Finance",
+    asset_class="Indices",
     excel_export=True,
     pickle_export=True,
     output_confirmation=True,
@@ -4165,11 +5378,11 @@ yf_pull_data(
   </thead>
   <tbody>
     <tr>
-      <th>2026-03-20</th>
-      <td>126.28</td>
-      <td>131.93</td>
-      <td>118.88</td>
-      <td>119.02</td>
+      <th>2026-12-03</th>
+      <td>88.18</td>
+      <td>91.73</td>
+      <td>87.49</td>
+      <td>90.77</td>
       <td>0</td>
     </tr>
   </tbody>
@@ -4267,53 +5480,55 @@ yf_pull_data(
       <td>...</td>
     </tr>
     <tr>
-      <th>2026-03-16</th>
-      <td>116.78</td>
-      <td>125.80</td>
-      <td>116.71</td>
-      <td>125.42</td>
+      <th>2026-11-27</th>
+      <td>107.84</td>
+      <td>115.08</td>
+      <td>106.82</td>
+      <td>111.49</td>
       <td>0</td>
     </tr>
     <tr>
-      <th>2026-03-17</th>
-      <td>110.55</td>
-      <td>115.03</td>
-      <td>108.33</td>
-      <td>115.03</td>
+      <th>2026-11-30</th>
+      <td>100.91</td>
+      <td>107.63</td>
+      <td>100.43</td>
+      <td>106.72</td>
       <td>0</td>
     </tr>
     <tr>
-      <th>2026-03-18</th>
-      <td>126.50</td>
-      <td>126.55</td>
-      <td>113.96</td>
-      <td>114.82</td>
+      <th>2026-12-01</th>
+      <td>89.93</td>
+      <td>95.81</td>
+      <td>89.46</td>
+      <td>95.35</td>
       <td>0</td>
     </tr>
     <tr>
-      <th>2026-03-19</th>
-      <td>118.09</td>
-      <td>134.26</td>
-      <td>116.63</td>
-      <td>134.00</td>
+      <th>2026-12-02</th>
+      <td>86.95</td>
+      <td>93.60</td>
+      <td>86.62</td>
+      <td>92.47</td>
       <td>0</td>
     </tr>
     <tr>
-      <th>2026-03-20</th>
-      <td>126.28</td>
-      <td>131.93</td>
-      <td>118.88</td>
-      <td>119.02</td>
+      <th>2026-12-03</th>
+      <td>88.18</td>
+      <td>91.73</td>
+      <td>87.49</td>
+      <td>90.77</td>
       <td>0</td>
     </tr>
   </tbody>
 </table>
-<p>4825 rows × 5 columns</p>
+<p>5003 rows × 5 columns</p>
 </div>
 
 
 
 ### Load Data - VVIX
+
+Now that we have the data, let's load it up and take a look:
 
 
 ```python
@@ -4324,9 +5539,9 @@ pandas_set_decimal_places(2)
 vvix = load_data(
     base_directory=DATA_DIR,
     ticker="^VVIX",
-    source="Yahoo_Finance", 
+    source="Yahoo_Finance",
     asset_class="Indices",
-    timeframe="Daily",
+    timeframe="day",
     file_format="excel",
 )
 
@@ -4348,23 +5563,25 @@ vvix['High'] = vvix['High'].ffill()
 
 ### DataFrame Info - VVIX
 
+Now, running `df_info` gives us the following:
+
 
 ```python
 df_info(vvix)
 ```
 
     The columns, shape, and data types are:
-    <class 'pandas.core.frame.DataFrame'>
-    DatetimeIndex: 4825 entries, 2007-01-03 to 2026-03-20
+    <class 'pandas.DataFrame'>
+    DatetimeIndex: 5003 entries, 2007-01-03 to 2026-12-03
     Data columns (total 4 columns):
      #   Column  Non-Null Count  Dtype  
     ---  ------  --------------  -----  
-     0   Close   4825 non-null   float64
-     1   High    4825 non-null   float64
-     2   Low     4825 non-null   float64
-     3   Open    4825 non-null   float64
+     0   Close   5003 non-null   float64
+     1   High    5003 non-null   float64
+     2   Low     5003 non-null   float64
+     3   Open    5003 non-null   float64
     dtypes: float64(4)
-    memory usage: 188.5 KB
+    memory usage: 195.4 KB
     None
     The first 5 rows are:
 
@@ -4479,60 +5696,48 @@ df_info(vvix)
   </thead>
   <tbody>
     <tr>
-      <th>2026-03-16</th>
-      <td>116.78</td>
-      <td>125.80</td>
-      <td>116.71</td>
-      <td>125.42</td>
+      <th>2026-11-27</th>
+      <td>107.84</td>
+      <td>115.08</td>
+      <td>106.82</td>
+      <td>111.49</td>
     </tr>
     <tr>
-      <th>2026-03-17</th>
-      <td>110.55</td>
-      <td>115.03</td>
-      <td>108.33</td>
-      <td>115.03</td>
+      <th>2026-11-30</th>
+      <td>100.91</td>
+      <td>107.63</td>
+      <td>100.43</td>
+      <td>106.72</td>
     </tr>
     <tr>
-      <th>2026-03-18</th>
-      <td>126.50</td>
-      <td>126.55</td>
-      <td>113.96</td>
-      <td>114.82</td>
+      <th>2026-12-01</th>
+      <td>89.93</td>
+      <td>95.81</td>
+      <td>89.46</td>
+      <td>95.35</td>
     </tr>
     <tr>
-      <th>2026-03-19</th>
-      <td>118.09</td>
-      <td>134.26</td>
-      <td>116.63</td>
-      <td>134.00</td>
+      <th>2026-12-02</th>
+      <td>86.95</td>
+      <td>93.60</td>
+      <td>86.62</td>
+      <td>92.47</td>
     </tr>
     <tr>
-      <th>2026-03-20</th>
-      <td>126.28</td>
-      <td>131.93</td>
-      <td>118.88</td>
-      <td>119.02</td>
+      <th>2026-12-03</th>
+      <td>88.18</td>
+      <td>91.73</td>
+      <td>87.49</td>
+      <td>90.77</td>
     </tr>
   </tbody>
 </table>
 </div>
 
 
-
-```python
-# Copy this <!-- INSERT_02_VVIX_DF_Info_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="02_VVIX_DF_Info.md", 
-    content=df_info_markdown(vix),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 02_VVIX_DF_Info.md
-
-
 ### Statistics - VVIX
+
+Here are the statistics for the VVIX, generated in the same manner as above for the VIX:
 
 
 ```python
@@ -4576,24 +5781,24 @@ display(vvix_stats)
   <tbody>
     <tr>
       <th>count</th>
-      <td>4825.00</td>
-      <td>4825.00</td>
-      <td>4825.00</td>
-      <td>4825.00</td>
+      <td>5003.00</td>
+      <td>5003.00</td>
+      <td>5003.00</td>
+      <td>5003.00</td>
     </tr>
     <tr>
       <th>mean</th>
-      <td>93.81</td>
-      <td>95.93</td>
-      <td>92.20</td>
-      <td>94.07</td>
+      <td>93.92</td>
+      <td>96.10</td>
+      <td>92.28</td>
+      <td>94.19</td>
     </tr>
     <tr>
       <th>std</th>
-      <td>16.31</td>
-      <td>17.95</td>
-      <td>14.94</td>
-      <td>16.36</td>
+      <td>16.16</td>
+      <td>17.79</td>
+      <td>14.78</td>
+      <td>16.21</td>
     </tr>
     <tr>
       <th>min</th>
@@ -4604,24 +5809,24 @@ display(vvix_stats)
     </tr>
     <tr>
       <th>25%</th>
-      <td>82.65</td>
-      <td>83.88</td>
-      <td>81.72</td>
-      <td>82.90</td>
+      <td>83.02</td>
+      <td>84.15</td>
+      <td>82.02</td>
+      <td>83.20</td>
     </tr>
     <tr>
       <th>50%</th>
-      <td>91.07</td>
-      <td>92.84</td>
-      <td>89.88</td>
-      <td>91.42</td>
+      <td>91.25</td>
+      <td>93.10</td>
+      <td>90.02</td>
+      <td>91.60</td>
     </tr>
     <tr>
       <th>75%</th>
-      <td>102.49</td>
-      <td>105.46</td>
-      <td>100.26</td>
-      <td>102.86</td>
+      <td>102.37</td>
+      <td>105.45</td>
+      <td>100.06</td>
+      <td>102.77</td>
     </tr>
     <tr>
       <th>max</th>
@@ -4632,71 +5837,59 @@ display(vvix_stats)
     </tr>
     <tr>
       <th>mean + -1 std</th>
-      <td>77.50</td>
-      <td>77.99</td>
-      <td>77.26</td>
-      <td>77.70</td>
+      <td>77.76</td>
+      <td>78.31</td>
+      <td>77.49</td>
+      <td>77.98</td>
     </tr>
     <tr>
       <th>mean + 0 std</th>
-      <td>93.81</td>
-      <td>95.93</td>
-      <td>92.20</td>
-      <td>94.07</td>
+      <td>93.92</td>
+      <td>96.10</td>
+      <td>92.28</td>
+      <td>94.19</td>
     </tr>
     <tr>
       <th>mean + 1 std</th>
-      <td>110.11</td>
-      <td>113.88</td>
-      <td>107.14</td>
-      <td>110.43</td>
+      <td>110.08</td>
+      <td>113.89</td>
+      <td>107.06</td>
+      <td>110.39</td>
     </tr>
     <tr>
       <th>mean + 2 std</th>
-      <td>126.42</td>
-      <td>131.83</td>
-      <td>122.08</td>
-      <td>126.79</td>
+      <td>126.24</td>
+      <td>131.68</td>
+      <td>121.85</td>
+      <td>126.60</td>
     </tr>
     <tr>
       <th>mean + 3 std</th>
-      <td>142.72</td>
-      <td>149.77</td>
-      <td>137.01</td>
-      <td>143.16</td>
+      <td>142.40</td>
+      <td>149.48</td>
+      <td>136.63</td>
+      <td>142.81</td>
     </tr>
     <tr>
       <th>mean + 4 std</th>
-      <td>159.03</td>
-      <td>167.72</td>
-      <td>151.95</td>
-      <td>159.52</td>
+      <td>158.56</td>
+      <td>167.27</td>
+      <td>151.41</td>
+      <td>159.01</td>
     </tr>
     <tr>
       <th>mean + 5 std</th>
-      <td>175.33</td>
-      <td>185.66</td>
-      <td>166.89</td>
-      <td>175.89</td>
+      <td>174.72</td>
+      <td>185.06</td>
+      <td>166.20</td>
+      <td>175.22</td>
     </tr>
   </tbody>
 </table>
 </div>
 
 
-
-```python
-# Copy this <!-- INSERT_02_VVIX_Stats_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="02_VVIX_Stats.md", 
-    content=vvix_stats.to_markdown(floatfmt=".2f"),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 02_VVIX_Stats.md
-
+We can also run the statistics individually for each year:
 
 
 ```python
@@ -5130,21 +6323,21 @@ display(vvix_stats_by_year)
     </tr>
     <tr>
       <th>2026</th>
-      <td>108.88</td>
-      <td>11.83</td>
-      <td>89.81</td>
+      <td>100.11</td>
+      <td>11.93</td>
+      <td>82.42</td>
       <td>137.07</td>
-      <td>112.72</td>
-      <td>12.64</td>
-      <td>90.43</td>
-      <td>140.99</td>
-      <td>104.40</td>
-      <td>9.52</td>
-      <td>86.70</td>
-      <td>125.01</td>
-      <td>107.94</td>
-      <td>11.70</td>
-      <td>88.19</td>
+      <td>103.38</td>
+      <td>13.30</td>
+      <td>84.62</td>
+      <td>146.55</td>
+      <td>96.74</td>
+      <td>10.39</td>
+      <td>81.51</td>
+      <td>127.68</td>
+      <td>99.52</td>
+      <td>12.22</td>
+      <td>82.59</td>
       <td>140.44</td>
     </tr>
   </tbody>
@@ -5152,19 +6345,7 @@ display(vvix_stats_by_year)
 </div>
 
 
-
-```python
-# Copy this <!-- INSERT_02_VVIX_Stats_By_Year_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="02_VVIX_Stats_By_Year.md", 
-    content=vvix_stats_by_year.to_markdown(floatfmt=".2f"),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 02_VVIX_Stats_By_Year.md
-
+And finally, we can run the statistics individually for each month:
 
 
 ```python
@@ -5173,7 +6354,7 @@ vvix_stats_by_month = vvix.groupby(vvix.index.month)[["Open", "High", "Low", "Cl
 
 # Flatten the column MultiIndex
 vvix_stats_by_month.columns = ['_'.join(col).strip() for col in vvix_stats_by_month.columns.values]
-vvix_stats_by_month.index.name = "Year"
+vvix_stats_by_month.index.name = "Month"
 
 display(vvix_stats_by_month)
 ```
@@ -5215,7 +6396,7 @@ display(vvix_stats_by_month)
       <th>Close_max</th>
     </tr>
     <tr>
-      <th>Year</th>
+      <th>Month</th>
       <th></th>
       <th></th>
       <th></th>
@@ -5275,191 +6456,191 @@ display(vvix_stats_by_month)
     </tr>
     <tr>
       <th>3</th>
-      <td>96.27</td>
-      <td>21.92</td>
+      <td>96.72</td>
+      <td>22.04</td>
       <td>66.97</td>
       <td>203.03</td>
-      <td>98.45</td>
-      <td>23.86</td>
+      <td>98.91</td>
+      <td>23.94</td>
       <td>66.97</td>
       <td>209.76</td>
-      <td>93.74</td>
-      <td>19.65</td>
+      <td>94.18</td>
+      <td>19.80</td>
       <td>66.97</td>
       <td>187.27</td>
-      <td>95.82</td>
-      <td>21.82</td>
+      <td>96.27</td>
+      <td>21.94</td>
       <td>66.97</td>
       <td>207.59</td>
     </tr>
     <tr>
       <th>4</th>
-      <td>92.18</td>
-      <td>19.03</td>
+      <td>92.75</td>
+      <td>18.81</td>
       <td>59.74</td>
       <td>186.33</td>
-      <td>94.01</td>
-      <td>20.57</td>
+      <td>94.60</td>
+      <td>20.30</td>
       <td>59.74</td>
       <td>189.03</td>
-      <td>90.30</td>
-      <td>17.21</td>
+      <td>90.80</td>
+      <td>17.00</td>
       <td>59.74</td>
       <td>152.01</td>
-      <td>91.88</td>
-      <td>18.60</td>
+      <td>92.39</td>
+      <td>18.34</td>
       <td>59.74</td>
       <td>170.92</td>
     </tr>
     <tr>
       <th>5</th>
-      <td>92.25</td>
-      <td>16.93</td>
+      <td>92.35</td>
+      <td>16.55</td>
       <td>61.76</td>
       <td>145.18</td>
-      <td>93.95</td>
-      <td>17.99</td>
+      <td>94.03</td>
+      <td>17.58</td>
       <td>61.76</td>
       <td>151.50</td>
-      <td>90.54</td>
-      <td>16.14</td>
+      <td>90.62</td>
+      <td>15.78</td>
       <td>61.76</td>
       <td>145.12</td>
-      <td>91.79</td>
-      <td>16.79</td>
+      <td>91.87</td>
+      <td>16.41</td>
       <td>61.76</td>
       <td>146.28</td>
     </tr>
     <tr>
       <th>6</th>
-      <td>93.16</td>
-      <td>14.86</td>
+      <td>93.18</td>
+      <td>14.53</td>
       <td>63.52</td>
       <td>155.48</td>
-      <td>94.76</td>
-      <td>16.11</td>
+      <td>94.85</td>
+      <td>15.77</td>
       <td>63.52</td>
       <td>172.21</td>
-      <td>91.49</td>
-      <td>13.79</td>
+      <td>91.44</td>
+      <td>13.48</td>
       <td>63.52</td>
       <td>140.15</td>
-      <td>92.98</td>
-      <td>14.83</td>
+      <td>92.97</td>
+      <td>14.51</td>
       <td>63.52</td>
       <td>151.60</td>
     </tr>
     <tr>
       <th>7</th>
-      <td>90.10</td>
-      <td>12.82</td>
+      <td>90.38</td>
+      <td>12.60</td>
       <td>67.21</td>
       <td>138.42</td>
-      <td>91.63</td>
-      <td>13.88</td>
+      <td>91.98</td>
+      <td>13.67</td>
       <td>67.21</td>
       <td>149.60</td>
-      <td>88.60</td>
-      <td>11.94</td>
+      <td>88.83</td>
+      <td>11.73</td>
       <td>67.21</td>
       <td>133.82</td>
-      <td>89.98</td>
-      <td>12.78</td>
+      <td>90.26</td>
+      <td>12.58</td>
       <td>67.21</td>
       <td>139.54</td>
     </tr>
     <tr>
       <th>8</th>
-      <td>96.84</td>
-      <td>16.53</td>
+      <td>96.51</td>
+      <td>16.22</td>
       <td>68.05</td>
       <td>212.22</td>
-      <td>98.99</td>
-      <td>18.33</td>
+      <td>98.62</td>
+      <td>17.98</td>
       <td>68.05</td>
       <td>212.22</td>
-      <td>94.67</td>
-      <td>14.50</td>
+      <td>94.35</td>
+      <td>14.24</td>
       <td>68.05</td>
       <td>148.68</td>
-      <td>96.61</td>
-      <td>16.24</td>
+      <td>96.25</td>
+      <td>15.94</td>
       <td>68.05</td>
       <td>173.32</td>
     </tr>
     <tr>
       <th>9</th>
-      <td>94.91</td>
-      <td>13.70</td>
+      <td>94.68</td>
+      <td>13.42</td>
       <td>67.94</td>
       <td>135.17</td>
-      <td>96.84</td>
-      <td>15.36</td>
+      <td>96.61</td>
+      <td>15.03</td>
       <td>67.94</td>
       <td>147.14</td>
-      <td>93.04</td>
-      <td>12.20</td>
+      <td>92.80</td>
+      <td>11.96</td>
       <td>67.94</td>
       <td>128.46</td>
-      <td>94.58</td>
-      <td>13.44</td>
+      <td>94.34</td>
+      <td>13.17</td>
       <td>67.94</td>
       <td>138.93</td>
     </tr>
     <tr>
       <th>10</th>
-      <td>98.05</td>
-      <td>13.86</td>
+      <td>97.90</td>
+      <td>13.67</td>
       <td>64.97</td>
       <td>149.60</td>
-      <td>99.88</td>
-      <td>15.05</td>
+      <td>99.87</td>
+      <td>14.89</td>
       <td>64.97</td>
       <td>154.99</td>
-      <td>96.36</td>
-      <td>13.11</td>
+      <td>96.14</td>
+      <td>12.92</td>
       <td>64.97</td>
       <td>144.55</td>
-      <td>97.87</td>
-      <td>14.02</td>
+      <td>97.72</td>
+      <td>13.82</td>
       <td>64.97</td>
       <td>152.01</td>
     </tr>
     <tr>
       <th>11</th>
-      <td>94.24</td>
-      <td>14.31</td>
+      <td>95.01</td>
+      <td>14.56</td>
       <td>63.77</td>
       <td>142.68</td>
-      <td>95.93</td>
-      <td>15.64</td>
+      <td>97.00</td>
+      <td>16.23</td>
       <td>63.77</td>
       <td>161.76</td>
-      <td>92.55</td>
-      <td>13.40</td>
+      <td>93.09</td>
+      <td>13.45</td>
       <td>63.77</td>
       <td>140.44</td>
-      <td>93.95</td>
-      <td>14.37</td>
+      <td>94.79</td>
+      <td>14.80</td>
       <td>63.77</td>
       <td>149.74</td>
     </tr>
     <tr>
       <th>12</th>
       <td>93.32</td>
-      <td>14.67</td>
+      <td>14.62</td>
       <td>59.31</td>
       <td>151.35</td>
-      <td>95.31</td>
-      <td>16.24</td>
+      <td>95.30</td>
+      <td>16.18</td>
       <td>62.71</td>
       <td>168.37</td>
-      <td>91.71</td>
-      <td>13.37</td>
+      <td>91.68</td>
+      <td>13.33</td>
       <td>59.31</td>
       <td>144.19</td>
-      <td>93.38</td>
-      <td>14.72</td>
+      <td>93.35</td>
+      <td>14.67</td>
       <td>62.71</td>
       <td>156.10</td>
     </tr>
@@ -5468,21 +6649,9 @@ display(vvix_stats_by_month)
 </div>
 
 
-
-```python
-# Copy this <!-- INSERT_02_VVIX_Stats_By_Month_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="02_VVIX_Stats_By_Month.md", 
-    content=vvix_stats_by_month.to_markdown(floatfmt=".2f"),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 02_VVIX_Stats_By_Month.md
-
-
 ### Deciles - VVIX
+
+Here are the levels for each decile, for the full dataset:
 
 
 ```python
@@ -5525,66 +6694,66 @@ display(vvix_deciles)
     </tr>
     <tr>
       <th>0.10</th>
-      <td>76.15</td>
       <td>76.43</td>
-      <td>75.61</td>
-      <td>76.17</td>
+      <td>76.68</td>
+      <td>75.90</td>
+      <td>76.46</td>
     </tr>
     <tr>
       <th>0.20</th>
-      <td>80.88</td>
-      <td>81.72</td>
-      <td>80.10</td>
-      <td>81.04</td>
+      <td>81.21</td>
+      <td>82.10</td>
+      <td>80.38</td>
+      <td>81.35</td>
     </tr>
     <tr>
       <th>0.30</th>
-      <td>84.30</td>
-      <td>85.64</td>
-      <td>83.39</td>
-      <td>84.58</td>
+      <td>84.60</td>
+      <td>85.97</td>
+      <td>83.69</td>
+      <td>84.99</td>
     </tr>
     <tr>
       <th>0.40</th>
-      <td>87.62</td>
-      <td>89.08</td>
-      <td>86.49</td>
-      <td>87.91</td>
+      <td>87.86</td>
+      <td>89.43</td>
+      <td>86.85</td>
+      <td>88.23</td>
     </tr>
     <tr>
       <th>0.50</th>
-      <td>91.07</td>
-      <td>92.84</td>
-      <td>89.88</td>
-      <td>91.42</td>
+      <td>91.25</td>
+      <td>93.10</td>
+      <td>90.02</td>
+      <td>91.60</td>
     </tr>
     <tr>
       <th>0.60</th>
-      <td>94.75</td>
-      <td>97.00</td>
-      <td>93.45</td>
-      <td>94.97</td>
+      <td>94.85</td>
+      <td>97.23</td>
+      <td>93.47</td>
+      <td>95.08</td>
     </tr>
     <tr>
       <th>0.70</th>
-      <td>99.48</td>
-      <td>102.01</td>
-      <td>97.75</td>
-      <td>99.68</td>
+      <td>99.44</td>
+      <td>102.02</td>
+      <td>97.70</td>
+      <td>99.64</td>
     </tr>
     <tr>
       <th>0.80</th>
       <td>106.12</td>
-      <td>109.73</td>
-      <td>103.96</td>
-      <td>106.58</td>
+      <td>109.72</td>
+      <td>103.76</td>
+      <td>106.53</td>
     </tr>
     <tr>
       <th>0.90</th>
-      <td>115.47</td>
-      <td>118.88</td>
-      <td>112.39</td>
-      <td>115.57</td>
+      <td>115.42</td>
+      <td>119.07</td>
+      <td>112.38</td>
+      <td>115.54</td>
     </tr>
     <tr>
       <th>1.00</th>
@@ -5598,23 +6767,11 @@ display(vvix_deciles)
 </div>
 
 
-
-```python
-# Copy this <!-- INSERT_02_VVIX_Deciles_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="02_VVIX_Deciles.md", 
-    content=vvix_deciles.to_markdown(floatfmt=".2f"),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 02_VVIX_Deciles.md
-
-
 ## Plots - VVIX
 
 ### Histogram Distribution - VVIX
+
+A quick histogram gives us the distribution for the entire dataset, along with the levels for the mean minus 1 standard deviation, mean, mean plus 1 standard deviation, mean plus 2 standard deviations, mean plus 3 standard deviations, and mean plus 4 standard deviations:
 
 
 ```python
@@ -5662,18 +6819,19 @@ plt.tight_layout()
 plt.grid(True, linestyle='--', alpha=0.7)
 plt.legend()
 
-# Save figure and display plot
-plt.savefig("02_Histogram+Mean+SD.png", dpi=300, bbox_inches="tight")
+# Display plot
 plt.show()
 ```
 
 
     
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_74_0.png)
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_75_0.png)
     
 
 
 ### Historical Data - VVIX
+
+Here's two plots for the dataset. The first covers 2007 - 2016, and the second 2017 - Present. This is the daily high level:
 
 
 ```python
@@ -5686,6 +6844,7 @@ plot_time_series(
     x_label="Date",
     x_format="Year",
     x_tick_spacing=1,
+    x_tick_start=None,
     x_tick_rotation=30,
     y_label="VIX",
     y_format="Decimal",
@@ -5694,14 +6853,13 @@ plot_time_series(
     y_tick_rotation=0,
     grid=True,
     legend=True,
-    export_plot=True,
-    plot_file_name="02_VVIX_Plot_2007-2016",
+    export_plot=False,
 )
 ```
 
 
     
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_76_0.png)
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_78_0.png)
     
 
 
@@ -5716,6 +6874,7 @@ plot_time_series(
     x_label="Date",
     x_format="Year",
     x_tick_spacing=1,
+    x_tick_start=None,
     x_tick_rotation=30,
     y_label="VIX",
     y_format="Decimal",
@@ -5724,68 +6883,7 @@ plot_time_series(
     y_tick_rotation=0,
     grid=True,
     legend=True,
-    export_plot=True,
-    plot_file_name="02_VVIX_Plot_2017-Present",
-)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_77_0.png)
-    
-
-
-
-```python
-plot_time_series(
-    df=vvix,
-    plot_start_date="2024-01-01",
-    plot_end_date=None,
-    plot_columns=["High", "Low"],
-    title="CBOE VVIX, 2024 - Present",
-    x_label="Date",
-    x_format="Month",
-    x_tick_spacing=1,
-    x_tick_rotation=30,
-    y_label="VIX",
-    y_format="Decimal",
-    y_format_decimal_places=0,
-    y_tick_spacing=15,
-    y_tick_rotation=0,
-    grid=True,
-    legend=True,
-    export_plot=True,
-    plot_file_name="02_VVIX_Plot_2024-Present",
-)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_78_0.png)
-    
-
-
-
-```python
-plot_time_series(
-    df=vvix,
-    plot_start_date="2025-01-01",
-    plot_end_date=None,
-    plot_columns=["High", "Low"],
-    title="CBOE VVIX, 2025 - Present",
-    x_label="Date",
-    x_format="Month",
-    x_tick_spacing=1,
-    x_tick_rotation=30,
-    y_label="VIX",
-    y_format="Decimal",
-    y_format_decimal_places=0,
-    y_tick_spacing=15,
-    y_tick_rotation=0,
-    grid=True,
-    legend=True,
-    export_plot=True,
-    plot_file_name="02_VVIX_Plot_2025-Present",
+    export_plot=False,
 )
 ```
 
@@ -5797,6 +6895,8 @@ plot_time_series(
 
 ### Stats By Year - VVIX
 
+Here's the plot for the mean OHLC values for the VVIX by year:
+
 
 ```python
 plot_stats(
@@ -5804,24 +6904,26 @@ plot_stats(
     plot_columns=["Open_mean", "High_mean", "Low_mean", "Close_mean"],
     title="VVIX Mean OHLC By Year",
     x_label="Year",
-    x_rotation=45,
+    x_tick_rotation=45,
     x_tick_spacing=1,
     y_label="Price",
     y_tick_spacing=5,
     grid=True,
     legend=True,
-    export_plot=True,
-    plot_file_name="02_VVIX_Stats_By_Year"
+    export_plot=False,
+    plot_file_name=None,
 )
 ```
 
 
     
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_81_0.png)
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_82_0.png)
     
 
 
 ### Stats By Month - VVIX
+
+Here's the plot for the mean OHLC values for the VVIX by month:
 
 
 ```python
@@ -5830,24 +6932,26 @@ plot_stats(
     plot_columns=["Open_mean", "High_mean", "Low_mean", "Close_mean"],
     title="VVIX Mean OHLC By Month",
     x_label="Month",
-    x_rotation=0,
+    x_tick_rotation=0,
     x_tick_spacing=1,
     y_label="Price",
     y_tick_spacing=1,
     grid=True,
     legend=True,
-    export_plot=True,
-    plot_file_name="02_VVIX_Stats_By_Month"
+    export_plot=False,
+    plot_file_name=None,
 )
 ```
 
 
     
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_83_0.png)
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_85_0.png)
     
 
 
-## Data Overview - VIX/VVIX
+## Data Overview (VIX/VVIX)
+
+With both datasets loaded, we can also look at the ratio of the VIX to the VVIX. Merging the two datasets on date and dividing the VIX by the VVIX gives a ratio for each of the open, high, low, and close levels.
 
 ### Merge VIX & VVIX Data
 
@@ -5866,23 +6970,25 @@ vix_over_vvix['Open_VIX_to_VVIX_Ratio'] = vix_over_vvix['Open_VIX'] / vix_over_v
 vix_over_vvix = vix_over_vvix[['Close_VIX_to_VVIX_Ratio', 'High_VIX_to_VVIX_Ratio', 'Low_VIX_to_VVIX_Ratio', 'Open_VIX_to_VVIX_Ratio']]
 ```
 
+### DataFrame Info - VIX/VVIX
+
 
 ```python
 df_info(vix_over_vvix)
 ```
 
     The columns, shape, and data types are:
-    <class 'pandas.core.frame.DataFrame'>
-    DatetimeIndex: 4825 entries, 2007-01-03 to 2026-03-20
+    <class 'pandas.DataFrame'>
+    DatetimeIndex: 5003 entries, 2007-01-03 to 2026-12-03
     Data columns (total 4 columns):
      #   Column                   Non-Null Count  Dtype  
     ---  ------                   --------------  -----  
-     0   Close_VIX_to_VVIX_Ratio  4825 non-null   float64
-     1   High_VIX_to_VVIX_Ratio   4825 non-null   float64
-     2   Low_VIX_to_VVIX_Ratio    4825 non-null   float64
-     3   Open_VIX_to_VVIX_Ratio   4825 non-null   float64
+     0   Close_VIX_to_VVIX_Ratio  5003 non-null   float64
+     1   High_VIX_to_VVIX_Ratio   5003 non-null   float64
+     2   Low_VIX_to_VVIX_Ratio    5003 non-null   float64
+     3   Open_VIX_to_VVIX_Ratio   5003 non-null   float64
     dtypes: float64(4)
-    memory usage: 188.5 KB
+    memory usage: 195.4 KB
     None
     The first 5 rows are:
 
@@ -5997,57 +7103,43 @@ df_info(vix_over_vvix)
   </thead>
   <tbody>
     <tr>
-      <th>2026-03-16</th>
-      <td>0.20</td>
-      <td>0.21</td>
-      <td>0.20</td>
-      <td>0.21</td>
+      <th>2026-11-27</th>
+      <td>0.22</td>
+      <td>0.24</td>
+      <td>0.22</td>
+      <td>0.22</td>
     </tr>
     <tr>
-      <th>2026-03-17</th>
-      <td>0.20</td>
-      <td>0.21</td>
-      <td>0.20</td>
-      <td>0.21</td>
-    </tr>
-    <tr>
-      <th>2026-03-18</th>
-      <td>0.20</td>
-      <td>0.20</td>
-      <td>0.19</td>
-      <td>0.19</td>
-    </tr>
-    <tr>
-      <th>2026-03-19</th>
-      <td>0.20</td>
-      <td>0.20</td>
-      <td>0.20</td>
-      <td>0.19</td>
-    </tr>
-    <tr>
-      <th>2026-03-20</th>
+      <th>2026-11-30</th>
+      <td>0.22</td>
+      <td>0.22</td>
       <td>0.21</td>
       <td>0.22</td>
-      <td>0.20</td>
+    </tr>
+    <tr>
+      <th>2026-12-01</th>
+      <td>0.21</td>
+      <td>0.22</td>
+      <td>0.21</td>
+      <td>0.22</td>
+    </tr>
+    <tr>
+      <th>2026-12-02</th>
+      <td>0.21</td>
+      <td>0.21</td>
+      <td>0.21</td>
+      <td>0.21</td>
+    </tr>
+    <tr>
+      <th>2026-12-03</th>
+      <td>0.21</td>
+      <td>0.24</td>
+      <td>0.21</td>
       <td>0.21</td>
     </tr>
   </tbody>
 </table>
 </div>
-
-
-
-```python
-# Copy this <!-- INSERT_03_VIX_Over_VVIX_DF_Info_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="03_VIX_Over_VVIX_DF_Info.md", 
-    content=df_info_markdown(vix_over_vvix),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 03_VIX_Over_VVIX_DF_Info.md
 
 
 ### Statistics - VIX/VVIX
@@ -6063,7 +7155,7 @@ for num in num_std:
         'Low_VIX_to_VVIX_Ratio': vix_over_vvix_stats.loc['mean']['Low_VIX_to_VVIX_Ratio'] + num * vix_over_vvix_stats.loc['std']['Low_VIX_to_VVIX_Ratio'],
         'Close_VIX_to_VVIX_Ratio': vix_over_vvix_stats.loc['mean']['Close_VIX_to_VVIX_Ratio'] + num * vix_over_vvix_stats.loc['std']['Close_VIX_to_VVIX_Ratio'],
     }
-    
+
 display(vix_over_vvix_stats)
 ```
 
@@ -6095,10 +7187,10 @@ display(vix_over_vvix_stats)
   <tbody>
     <tr>
       <th>count</th>
-      <td>4825.00</td>
-      <td>4825.00</td>
-      <td>4825.00</td>
-      <td>4825.00</td>
+      <td>5003.00</td>
+      <td>5003.00</td>
+      <td>5003.00</td>
+      <td>5003.00</td>
     </tr>
     <tr>
       <th>mean</th>
@@ -6109,7 +7201,7 @@ display(vix_over_vvix_stats)
     </tr>
     <tr>
       <th>std</th>
-      <td>0.09</td>
+      <td>0.08</td>
       <td>0.09</td>
       <td>0.08</td>
       <td>0.09</td>
@@ -6124,7 +7216,7 @@ display(vix_over_vvix_stats)
     <tr>
       <th>25%</th>
       <td>0.16</td>
-      <td>0.16</td>
+      <td>0.17</td>
       <td>0.16</td>
       <td>0.16</td>
     </tr>
@@ -6175,83 +7267,33 @@ display(vix_over_vvix_stats)
       <td>0.38</td>
       <td>0.40</td>
       <td>0.37</td>
-      <td>0.39</td>
+      <td>0.38</td>
     </tr>
     <tr>
       <th>mean + 3 std</th>
-      <td>0.47</td>
+      <td>0.46</td>
       <td>0.49</td>
       <td>0.45</td>
       <td>0.47</td>
     </tr>
     <tr>
       <th>mean + 4 std</th>
-      <td>0.56</td>
-      <td>0.59</td>
+      <td>0.55</td>
+      <td>0.58</td>
       <td>0.53</td>
       <td>0.56</td>
     </tr>
     <tr>
       <th>mean + 5 std</th>
-      <td>0.64</td>
-      <td>0.68</td>
+      <td>0.63</td>
+      <td>0.67</td>
       <td>0.61</td>
-      <td>0.65</td>
+      <td>0.64</td>
     </tr>
   </tbody>
 </table>
 </div>
 
-
-
-```python
-# Copy this <!-- INSERT_03_VIX_Over_VVIX_Stats_HERE --> to index_temp.md
-export_track_md_deps(
-    dep_file=dep_file, 
-    md_filename="03_VIX_Over_VVIX_Stats.md", 
-    content=vix_over_vvix_stats.to_markdown(floatfmt=".2f"),
-    output_type="markdown",
-)
-```
-
-    ✅ Exported and tracked: 03_VIX_Over_VVIX_Stats.md
-
-
-
-```python
-# # Group by year and calculate mean and std for OHLC
-# vvix_stats_by_year = vvix.groupby(vvix.index.year)[["Open", "High", "Low", "Close"]].agg(["mean", "std", "min", "max"])
-
-# # Flatten the column MultiIndex
-# vvix_stats_by_year.columns = ['_'.join(col).strip() for col in vvix_stats_by_year.columns.values]
-# vvix_stats_by_year.index.name = "Year"
-
-# display(vvix_stats_by_year)
-```
-
-
-```python
-# # Copy this <!-- INSERT_02_VVIX_Stats_By_Year_HERE --> to index_temp.md
-# export_track_md_deps(dep_file=dep_file, md_filename="02_VVIX_Stats_By_Year.md", content=vvix_stats_by_year.to_markdown(floatfmt=".2f"))
-```
-
-
-```python
-# # Group by month and calculate mean and std for OHLC
-# vvix_stats_by_month = vvix.groupby(vvix.index.month)[["Open", "High", "Low", "Close"]].agg(["mean", "std", "min", "max"])
-
-# # Flatten the column MultiIndex
-# vvix_stats_by_month.columns = ['_'.join(col).strip() for col in vvix_stats_by_month.columns.values]
-# vvix_stats_by_month.index.name = "Year"
-
-# display(vvix_stats_by_month)
-```
-
-
-```python
-# # Copy this <!-- INSERT_02_VVIX_Stats_By_Month_HERE --> to index_temp.md
-# export_track_md_deps(dep_file=dep_file, md_filename="02_VVIX_Stats_By_Month.md", content=vvix_stats_by_month.to_markdown(floatfmt=".2f"))
-```
 
 ### Deciles - VIX/VVIX
 
@@ -6310,7 +7352,7 @@ display(vix_over_vvix_deciles)
     </tr>
     <tr>
       <th>0.30</th>
-      <td>0.16</td>
+      <td>0.17</td>
       <td>0.17</td>
       <td>0.16</td>
       <td>0.17</td>
@@ -6320,7 +7362,7 @@ display(vix_over_vvix_deciles)
       <td>0.17</td>
       <td>0.18</td>
       <td>0.17</td>
-      <td>0.17</td>
+      <td>0.18</td>
     </tr>
     <tr>
       <th>0.50</th>
@@ -6332,7 +7374,7 @@ display(vix_over_vvix_deciles)
     <tr>
       <th>0.60</th>
       <td>0.20</td>
-      <td>0.21</td>
+      <td>0.20</td>
       <td>0.19</td>
       <td>0.20</td>
     </tr>
@@ -6352,10 +7394,10 @@ display(vix_over_vvix_deciles)
     </tr>
     <tr>
       <th>0.90</th>
-      <td>0.32</td>
-      <td>0.33</td>
       <td>0.31</td>
-      <td>0.32</td>
+      <td>0.33</td>
+      <td>0.30</td>
+      <td>0.31</td>
     </tr>
     <tr>
       <th>1.00</th>
@@ -6367,15 +7409,6 @@ display(vix_over_vvix_deciles)
   </tbody>
 </table>
 </div>
-
-
-
-```python
-# Copy this <!-- INSERT_03_VIX_Over_VVIX_Deciles_HERE --> to index_temp.md
-export_track_md_deps(dep_file=dep_file, md_filename="03_VIX_Over_VVIX_Deciles.md", content=vix_over_vvix_deciles.to_markdown(floatfmt=".2f"))
-```
-
-    ✅ Exported and tracked: 03_VIX_Over_VVIX_Deciles.md
 
 
 ## Plots - VIX/VVIX
@@ -6428,14 +7461,13 @@ plt.tight_layout()
 plt.grid(True, linestyle='--', alpha=0.7)
 plt.legend()
 
-# Save figure and display plot
-plt.savefig("03_Histogram+Mean+SD.png", dpi=300, bbox_inches="tight")
+# Display plot
 plt.show()
 ```
 
 
     
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_101_0.png)
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_98_0.png)
     
 
 
@@ -6452,6 +7484,7 @@ plot_time_series(
     x_label="Date",
     x_format="Year",
     x_tick_spacing=1,
+    x_tick_start=None,
     x_tick_rotation=30,
     y_label="VIX/VVIX",
     y_format="Decimal",
@@ -6460,14 +7493,13 @@ plot_time_series(
     y_tick_rotation=0,
     grid=True,
     legend=True,
-    export_plot=True,
-    plot_file_name="03_VIX_Over_VVIX_Plot_2007-2016",
+    export_plot=False,
 )
 ```
 
 
     
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_103_0.png)
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_100_0.png)
     
 
 
@@ -6482,6 +7514,7 @@ plot_time_series(
     x_label="Date",
     x_format="Year",
     x_tick_spacing=1,
+    x_tick_start=None,
     x_tick_rotation=30,
     y_label="VIX/VVIX",
     y_format="Decimal",
@@ -6490,14 +7523,13 @@ plot_time_series(
     y_tick_rotation=0,
     grid=True,
     legend=True,
-    export_plot=True,
-    plot_file_name="03_VIX_Over_VVIX_Plot_2017-Present",
+    export_plot=False,
 )
 ```
 
 
     
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_104_0.png)
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_101_0.png)
     
 
 
@@ -6512,6 +7544,7 @@ plot_time_series(
     x_label="Date",
     x_format="Month",
     x_tick_spacing=1,
+    x_tick_start=None,
     x_tick_rotation=30,
     y_label="VIX/VVIX",
     y_format="Decimal",
@@ -6520,14 +7553,13 @@ plot_time_series(
     y_tick_rotation=0,
     grid=True,
     legend=True,
-    export_plot=True,
-    plot_file_name="03_VIX_Over_VVIX_Plot_2024-Present",
+    export_plot=False,
 )
 ```
 
 
     
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_105_0.png)
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_102_0.png)
     
 
 
@@ -6542,6 +7574,7 @@ plot_time_series(
     x_label="Date",
     x_format="Month",
     x_tick_spacing=1,
+    x_tick_start=None,
     x_tick_rotation=30,
     y_label="VIX/VVIX",
     y_format="Decimal",
@@ -6550,114 +7583,108 @@ plot_time_series(
     y_tick_rotation=0,
     grid=True,
     legend=True,
-    export_plot=True,
-    plot_file_name="03_VIX_Over_VVIX_Plot_2025-Present",
+    export_plot=False,
 )
 ```
 
 
     
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_106_0.png)
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_103_0.png)
     
 
 
-### Stats By Year - VIX/VVIX
+## Time Between Levels
+
+Another way to look at the VIX is how long it takes to move from one level to another. The `compute_waits` function below finds every day where the daily high meets a starting condition (for example, a high at or below 15), and then measures the number of trading days and calendar days until the daily high next meets an ending condition (for example, a high at or above 20).
 
 
 ```python
-# plot_stats(
-#     stats_df=vvix_stats_by_year,
-#     plot_columns=["Open_mean", "High_mean", "Low_mean", "Close_mean"],
-#     title="VVIX Mean OHLC By Year",
-#     x_label="Year",
-#     x_rotation=45,
-#     x_tick_spacing=1,
-#     y_label="Price",
-#     y_tick_spacing=5,
-#     grid=True,
-#     legend=True,
-#     export_plot=True,
-#     plot_file_name="02_VVIX_Stats_By_Year"
-# )
+Op = Literal["==", ">=", ">", "<=", "<"]
+
+def compare(value: float, threshold: float, op: Op) -> bool:
+    if op == "==":
+        return value == threshold
+    if op == ">=":
+        return value >= threshold
+    if op == ">":
+        return value > threshold
+    if op == "<=":
+        return value <= threshold
+    if op == "<":
+        return value < threshold
+    raise ValueError(f"Unsupported op: {op}")
+
+def compute_waits(
+    df: pd.DataFrame,
+    high_col: str = "High",
+    trigger_a: float = 20.0,
+    trigger_b: float = 20.0,
+    op_a: Op = ">=",
+    op_b: Op = ">=",
+    strictly_after: bool = True,
+) -> pd.DataFrame:
+    """
+    For each day i where df[high_col] op_a trigger_a, find the next day j
+    (j > i if strictly_after else j >= i) where df[high_col] op_b trigger_b.
+    """
+    df = df.sort_index()
+    idx = df.index
+    highs = df[high_col].values
+    n = len(df)
+
+    rows = []
+    for i in range(n):
+        if compare(highs[i], trigger_a, op_a):
+            start_j = i + 1 if strictly_after else i
+            j_found = None
+            for j in range(start_j, n):
+                if compare(highs[j], trigger_b, op_b):
+                    j_found = j
+                    break
+
+            if j_found is None:
+                next_date = pd.NaT if isinstance(idx, pd.DatetimeIndex) else None
+                next_high = math.nan
+                wait_td = math.nan
+                wait_cd = math.nan
+            else:
+                next_date = idx[j_found]
+                next_high = float(highs[j_found])
+                wait_td = j_found - i
+                if isinstance(idx, pd.DatetimeIndex):
+                    wait_cd = (idx[j_found].normalize() - idx[i].normalize()).days
+                else:
+                    wait_cd = math.nan
+
+            rows.append(
+                {
+                    "date_a": idx[i],
+                    "high_at_a": float(highs[i]),
+                    "date_b": next_date,
+                    "high_at_b": next_high,
+                    "wait_trading_days": wait_td,
+                    "wait_calendar_days": wait_cd,
+                }
+            )
+
+    return pd.DataFrame(rows)
 ```
 
-### Stats By Month - VIX/VVIX
+When the daily high is at or below 15, how long until the next daily high at or above 20?
 
 
 ```python
-# plot_stats(
-#     stats_df=vvix_stats_by_month,
-#     plot_columns=["Open_mean", "High_mean", "Low_mean", "Close_mean"],
-#     title="VVIX Mean OHLC By Month",
-#     x_label="Month",
-#     x_rotation=0,
-#     x_tick_spacing=1,
-#     y_label="Price",
-#     y_tick_spacing=1,
-#     grid=True,
-#     legend=True,
-#     export_plot=True,
-#     plot_file_name="02_VVIX_Stats_By_Month"
-# )
-```
+res_lt15_to_gt20 = compute_waits(
+    df=vix,
+    high_col="High",
+    trigger_a=15,
+    trigger_b=20,
+    op_a="<=",
+    op_b=">=",
+    strictly_after=True,
+)
 
-## Investigating A Signal
-
-### Determining A Spike Level
-
-
-```python
-# Define the spike multiplier for detecting significant spikes
-spike_level = 1.25
-
-# =========================
-# Simple Moving Averages (SMA)
-# =========================
-
-# Calculate 10-period SMA of 'High'
-vix['High_SMA_10'] = vix['High'].rolling(window=10).mean()
-
-# Shift the 10-period SMA by 1 to compare with current 'High'
-vix['High_SMA_10_Shift'] = vix['High_SMA_10'].shift(1)
-
-# Calculate the spike level based on shifted SMA and spike multiplier
-vix['Spike_Level_SMA'] = vix['High_SMA_10_Shift'] * spike_level
-
-# Calculate 20-period SMA of 'High'
-vix['High_SMA_20'] = vix['High'].rolling(window=20).mean()
-
-# Determine if 'High' exceeds the spike level (indicates a spike)
-vix['Spike_SMA'] = vix['High'] >= vix['Spike_Level_SMA']
-
-# Calculate 50-period SMA of 'High' for trend analysis
-vix['High_SMA_50'] = vix['High'].rolling(window=50).mean()
-
-# =========================
-# Exponential Moving Averages (EMA)
-# =========================
-
-# Calculate 10-period EMA of 'High'
-vix['High_EMA_10'] = vix['High'].ewm(span=10, adjust=False).mean()
-
-# Shift the 10-period EMA by 1 to compare with current 'High'
-vix['High_EMA_10_Shift'] = vix['High_EMA_10'].shift(1)
-
-# Calculate the spike level based on shifted EMA and spike multiplier
-vix['Spike_Level_EMA'] = vix['High_EMA_10_Shift'] * spike_level
-
-# Calculate 20-period EMA of 'High'
-vix['High_EMA_20'] = vix['High'].ewm(span=20, adjust=False).mean()
-
-# Determine if 'High' exceeds the spike level (indicates a spike)
-vix['Spike_EMA'] = vix['High'] >= vix['Spike_Level_EMA']
-
-# Calculate 50-period EMA of 'High' for trend analysis
-vix['High_EMA_50'] = vix['High'].ewm(span=50, adjust=False).mean()
-```
-
-
-```python
-display(vix)
+display(res_lt15_to_gt20)
 ```
 
 
@@ -6679,1549 +7706,983 @@ display(vix)
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>Close</th>
-      <th>High</th>
-      <th>Low</th>
-      <th>Open</th>
-      <th>High_SMA_10</th>
-      <th>High_SMA_10_Shift</th>
-      <th>Spike_Level_SMA</th>
-      <th>High_SMA_20</th>
-      <th>Spike_SMA</th>
-      <th>High_SMA_50</th>
-      <th>High_EMA_10</th>
-      <th>High_EMA_10_Shift</th>
-      <th>Spike_Level_EMA</th>
-      <th>High_EMA_20</th>
-      <th>Spike_EMA</th>
-      <th>High_EMA_50</th>
-    </tr>
-    <tr>
-      <th>Date</th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
+      <th>date_a</th>
+      <th>high_at_a</th>
+      <th>date_b</th>
+      <th>high_at_b</th>
+      <th>wait_trading_days</th>
+      <th>wait_calendar_days</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th>1990-01-02</th>
-      <td>17.24</td>
-      <td>17.24</td>
-      <td>17.24</td>
-      <td>17.24</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>False</td>
-      <td>NaN</td>
-      <td>17.24</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>17.24</td>
-      <td>False</td>
-      <td>17.24</td>
-    </tr>
-    <tr>
-      <th>1990-01-03</th>
-      <td>18.19</td>
-      <td>18.19</td>
-      <td>18.19</td>
-      <td>18.19</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>False</td>
-      <td>NaN</td>
-      <td>17.41</td>
-      <td>17.24</td>
-      <td>21.55</td>
-      <td>17.33</td>
-      <td>False</td>
-      <td>17.28</td>
-    </tr>
-    <tr>
-      <th>1990-01-04</th>
-      <td>19.22</td>
-      <td>19.22</td>
-      <td>19.22</td>
-      <td>19.22</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>False</td>
-      <td>NaN</td>
-      <td>17.74</td>
-      <td>17.41</td>
-      <td>21.77</td>
-      <td>17.51</td>
-      <td>False</td>
-      <td>17.35</td>
-    </tr>
-    <tr>
-      <th>1990-01-05</th>
-      <td>20.11</td>
-      <td>20.11</td>
-      <td>20.11</td>
-      <td>20.11</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>False</td>
-      <td>NaN</td>
-      <td>18.17</td>
-      <td>17.74</td>
-      <td>22.18</td>
-      <td>17.76</td>
-      <td>False</td>
-      <td>17.46</td>
-    </tr>
-    <tr>
-      <th>1990-01-08</th>
-      <td>20.26</td>
-      <td>20.26</td>
-      <td>20.26</td>
-      <td>20.26</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>False</td>
-      <td>NaN</td>
-      <td>18.55</td>
-      <td>18.17</td>
-      <td>22.71</td>
-      <td>18.00</td>
-      <td>False</td>
-      <td>17.57</td>
-    </tr>
-    <tr>
-      <th>...</th>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-    </tr>
-    <tr>
-      <th>2026-03-16</th>
-      <td>23.51</td>
-      <td>26.42</td>
-      <td>23.23</td>
-      <td>25.88</td>
-      <td>27.85</td>
-      <td>27.74</td>
-      <td>34.67</td>
-      <td>24.77</td>
-      <td>False</td>
-      <td>20.86</td>
-      <td>26.91</td>
-      <td>27.02</td>
-      <td>33.78</td>
-      <td>25.29</td>
-      <td>False</td>
-      <td>22.33</td>
-    </tr>
-    <tr>
-      <th>2026-03-17</th>
-      <td>22.37</td>
-      <td>24.58</td>
-      <td>21.87</td>
-      <td>24.56</td>
-      <td>27.50</td>
-      <td>27.85</td>
-      <td>34.82</td>
-      <td>24.85</td>
-      <td>False</td>
-      <td>21.05</td>
-      <td>26.49</td>
-      <td>26.91</td>
-      <td>33.64</td>
-      <td>25.22</td>
-      <td>False</td>
-      <td>22.42</td>
-    </tr>
-    <tr>
-      <th>2026-03-18</th>
-      <td>25.09</td>
-      <td>25.13</td>
-      <td>21.47</td>
-      <td>21.51</td>
-      <td>27.52</td>
-      <td>27.50</td>
-      <td>34.37</td>
-      <td>25.09</td>
-      <td>False</td>
-      <td>21.24</td>
-      <td>26.24</td>
-      <td>26.49</td>
-      <td>33.11</td>
-      <td>25.21</td>
-      <td>False</td>
-      <td>22.53</td>
-    </tr>
-    <tr>
-      <th>2026-03-19</th>
-      <td>24.06</td>
-      <td>27.52</td>
-      <td>23.54</td>
-      <td>25.60</td>
-      <td>27.69</td>
-      <td>27.52</td>
-      <td>34.40</td>
-      <td>25.41</td>
-      <td>False</td>
-      <td>21.49</td>
-      <td>26.48</td>
-      <td>26.24</td>
-      <td>32.80</td>
-      <td>25.43</td>
-      <td>False</td>
-      <td>22.72</td>
-    </tr>
-    <tr>
-      <th>2026-03-20</th>
-      <td>26.78</td>
-      <td>29.28</td>
+      <th>0</th>
+      <td>1990-06-21</td>
+      <td>14.72</td>
+      <td>1990-07-23</td>
       <td>23.68</td>
-      <td>24.46</td>
-      <td>27.63</td>
-      <td>27.69</td>
-      <td>34.61</td>
-      <td>25.82</td>
-      <td>False</td>
-      <td>21.76</td>
-      <td>26.99</td>
-      <td>26.48</td>
-      <td>33.09</td>
-      <td>25.80</td>
-      <td>False</td>
-      <td>22.98</td>
-    </tr>
-  </tbody>
-</table>
-<p>9121 rows × 16 columns</p>
-</div>
-
-
-
-```python
-vix[vix['High'] >= 50]
-```
-
-
-
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>Close</th>
-      <th>High</th>
-      <th>Low</th>
-      <th>Open</th>
-      <th>High_SMA_10</th>
-      <th>High_SMA_10_Shift</th>
-      <th>Spike_Level_SMA</th>
-      <th>High_SMA_20</th>
-      <th>Spike_SMA</th>
-      <th>High_SMA_50</th>
-      <th>High_EMA_10</th>
-      <th>High_EMA_10_Shift</th>
-      <th>Spike_Level_EMA</th>
-      <th>High_EMA_20</th>
-      <th>Spike_EMA</th>
-      <th>High_EMA_50</th>
-    </tr>
-    <tr>
-      <th>Date</th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>2008-10-06</th>
-      <td>52.05</td>
-      <td>58.24</td>
-      <td>45.12</td>
-      <td>45.12</td>
-      <td>42.92</td>
-      <td>40.52</td>
-      <td>50.65</td>
-      <td>37.24</td>
-      <td>True</td>
-      <td>28.17</td>
-      <td>44.33</td>
-      <td>41.24</td>
-      <td>51.55</td>
-      <td>38.82</td>
-      <td>True</td>
-      <td>31.65</td>
-    </tr>
-    <tr>
-      <th>2008-10-07</th>
-      <td>53.68</td>
-      <td>54.19</td>
-      <td>47.03</td>
-      <td>52.05</td>
-      <td>44.73</td>
-      <td>42.92</td>
-      <td>53.65</td>
-      <td>38.66</td>
-      <td>True</td>
-      <td>28.76</td>
-      <td>46.12</td>
-      <td>44.33</td>
-      <td>55.41</td>
-      <td>40.29</td>
-      <td>False</td>
-      <td>32.53</td>
-    </tr>
-    <tr>
-      <th>2008-10-08</th>
-      <td>57.53</td>
-      <td>59.06</td>
-      <td>51.90</td>
-      <td>53.68</td>
-      <td>46.97</td>
-      <td>44.73</td>
-      <td>55.91</td>
-      <td>40.34</td>
-      <td>True</td>
-      <td>29.46</td>
-      <td>48.47</td>
-      <td>46.12</td>
-      <td>57.65</td>
-      <td>42.07</td>
-      <td>True</td>
-      <td>33.57</td>
-    </tr>
-    <tr>
-      <th>2008-10-09</th>
-      <td>63.92</td>
-      <td>64.92</td>
-      <td>52.54</td>
-      <td>57.57</td>
-      <td>49.94</td>
-      <td>46.97</td>
-      <td>58.71</td>
-      <td>42.27</td>
-      <td>True</td>
-      <td>30.31</td>
-      <td>51.46</td>
-      <td>48.47</td>
-      <td>60.59</td>
-      <td>44.25</td>
-      <td>True</td>
-      <td>34.80</td>
-    </tr>
-    <tr>
-      <th>2008-10-10</th>
-      <td>69.95</td>
-      <td>76.94</td>
-      <td>65.63</td>
-      <td>65.85</td>
-      <td>53.99</td>
-      <td>49.94</td>
-      <td>62.42</td>
-      <td>44.79</td>
-      <td>True</td>
-      <td>31.39</td>
-      <td>56.10</td>
-      <td>51.46</td>
-      <td>64.33</td>
-      <td>47.36</td>
-      <td>True</td>
-      <td>36.46</td>
-    </tr>
-    <tr>
-      <th>...</th>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-    </tr>
-    <tr>
-      <th>2024-08-05</th>
-      <td>38.57</td>
-      <td>65.73</td>
-      <td>23.39</td>
-      <td>23.39</td>
-      <td>23.84</td>
-      <td>18.95</td>
-      <td>23.69</td>
-      <td>19.11</td>
-      <td>True</td>
-      <td>15.66</td>
-      <td>28.04</td>
-      <td>19.66</td>
-      <td>24.58</td>
-      <td>22.15</td>
-      <td>True</td>
-      <td>17.62</td>
-    </tr>
-    <tr>
-      <th>2025-04-07</th>
-      <td>46.98</td>
-      <td>60.13</td>
-      <td>38.58</td>
-      <td>60.13</td>
-      <td>28.60</td>
-      <td>24.51</td>
-      <td>30.63</td>
-      <td>26.10</td>
-      <td>True</td>
-      <td>22.35</td>
-      <td>33.61</td>
-      <td>27.72</td>
-      <td>34.65</td>
-      <td>28.48</td>
-      <td>True</td>
-      <td>23.95</td>
-    </tr>
-    <tr>
-      <th>2025-04-08</th>
-      <td>52.33</td>
-      <td>57.52</td>
-      <td>36.48</td>
-      <td>44.04</td>
-      <td>32.58</td>
-      <td>28.60</td>
-      <td>35.76</td>
-      <td>27.50</td>
-      <td>True</td>
-      <td>23.05</td>
-      <td>37.96</td>
-      <td>33.61</td>
-      <td>42.01</td>
-      <td>31.25</td>
-      <td>True</td>
-      <td>25.27</td>
-    </tr>
-    <tr>
-      <th>2025-04-09</th>
-      <td>33.62</td>
-      <td>57.96</td>
-      <td>31.90</td>
-      <td>50.98</td>
-      <td>36.47</td>
-      <td>32.58</td>
-      <td>40.72</td>
-      <td>29.05</td>
-      <td>True</td>
-      <td>23.84</td>
-      <td>41.60</td>
-      <td>37.96</td>
-      <td>47.45</td>
-      <td>33.79</td>
-      <td>True</td>
-      <td>26.55</td>
-    </tr>
-    <tr>
-      <th>2025-04-10</th>
-      <td>40.72</td>
-      <td>54.87</td>
-      <td>34.44</td>
-      <td>34.44</td>
-      <td>40.03</td>
-      <td>36.47</td>
-      <td>45.59</td>
-      <td>30.49</td>
-      <td>True</td>
-      <td>24.58</td>
-      <td>44.01</td>
-      <td>41.60</td>
-      <td>51.99</td>
-      <td>35.80</td>
-      <td>True</td>
-      <td>27.66</td>
-    </tr>
-  </tbody>
-</table>
-<p>97 rows × 16 columns</p>
-</div>
-
-
-
-### Spike Counts (Signals) By Year
-
-
-```python
-# Ensure the index is a DatetimeIndex
-vix.index = pd.to_datetime(vix.index)
-
-# Create a new column for the year extracted from the date index
-vix['Year'] = vix.index.year
-
-# Group by year and the "Spike_SMA" and "Spike_EMA" columns, then count occurrences
-spike_count_SMA = vix.groupby(['Year', 'Spike_SMA']).size().unstack(fill_value=0)
-
-display(spike_count_SMA)
-```
-
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th>Spike_SMA</th>
-      <th>False</th>
-      <th>True</th>
-    </tr>
-    <tr>
-      <th>Year</th>
-      <th></th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>1990</th>
-      <td>248</td>
-      <td>5</td>
-    </tr>
-    <tr>
-      <th>1991</th>
-      <td>249</td>
-      <td>4</td>
-    </tr>
-    <tr>
-      <th>1992</th>
-      <td>250</td>
-      <td>4</td>
-    </tr>
-    <tr>
-      <th>1993</th>
-      <td>251</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>1994</th>
-      <td>243</td>
-      <td>9</td>
-    </tr>
-    <tr>
-      <th>1995</th>
-      <td>252</td>
-      <td>0</td>
-    </tr>
-    <tr>
-      <th>1996</th>
-      <td>248</td>
-      <td>6</td>
-    </tr>
-    <tr>
-      <th>1997</th>
-      <td>247</td>
-      <td>6</td>
-    </tr>
-    <tr>
-      <th>1998</th>
-      <td>243</td>
-      <td>9</td>
-    </tr>
-    <tr>
-      <th>1999</th>
-      <td>250</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>2000</th>
-      <td>248</td>
-      <td>4</td>
-    </tr>
-    <tr>
-      <th>2001</th>
-      <td>240</td>
-      <td>8</td>
-    </tr>
-    <tr>
-      <th>2002</th>
-      <td>248</td>
-      <td>4</td>
-    </tr>
-    <tr>
-      <th>2003</th>
-      <td>251</td>
-      <td>1</td>
-    </tr>
-    <tr>
-      <th>2004</th>
-      <td>250</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>2005</th>
-      <td>250</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>2006</th>
-      <td>242</td>
-      <td>9</td>
-    </tr>
-    <tr>
-      <th>2007</th>
-      <td>239</td>
-      <td>12</td>
-    </tr>
-    <tr>
-      <th>2008</th>
-      <td>238</td>
-      <td>15</td>
-    </tr>
-    <tr>
-      <th>2009</th>
-      <td>249</td>
-      <td>3</td>
-    </tr>
-    <tr>
-      <th>2010</th>
-      <td>239</td>
-      <td>13</td>
-    </tr>
-    <tr>
-      <th>2011</th>
-      <td>240</td>
-      <td>12</td>
-    </tr>
-    <tr>
-      <th>2012</th>
-      <td>248</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>2013</th>
-      <td>249</td>
-      <td>3</td>
-    </tr>
-    <tr>
-      <th>2014</th>
-      <td>235</td>
-      <td>17</td>
-    </tr>
-    <tr>
-      <th>2015</th>
-      <td>240</td>
-      <td>12</td>
-    </tr>
-    <tr>
-      <th>2016</th>
-      <td>234</td>
-      <td>18</td>
-    </tr>
-    <tr>
-      <th>2017</th>
-      <td>244</td>
-      <td>7</td>
-    </tr>
-    <tr>
-      <th>2018</th>
-      <td>228</td>
-      <td>23</td>
-    </tr>
-    <tr>
-      <th>2019</th>
-      <td>241</td>
-      <td>11</td>
-    </tr>
-    <tr>
-      <th>2020</th>
-      <td>224</td>
-      <td>29</td>
-    </tr>
-    <tr>
-      <th>2021</th>
-      <td>235</td>
-      <td>17</td>
-    </tr>
-    <tr>
-      <th>2022</th>
-      <td>239</td>
-      <td>12</td>
-    </tr>
-    <tr>
-      <th>2023</th>
-      <td>246</td>
-      <td>4</td>
-    </tr>
-    <tr>
-      <th>2024</th>
-      <td>237</td>
-      <td>15</td>
-    </tr>
-    <tr>
-      <th>2025</th>
-      <td>231</td>
-      <td>19</td>
-    </tr>
-    <tr>
-      <th>2026</th>
-      <td>49</td>
-      <td>5</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-
-
-
-```python
-# Copy this <!-- INSERT_08_Spike_Counts_HERE --> to index_temp.md
-export_track_md_deps(dep_file=dep_file, md_filename="08_Spike_Counts.md", content=spike_count_SMA.to_markdown())
-```
-
-    ✅ Exported and tracked: 08_Spike_Counts.md
-
-
-
-```python
-# Ensure the index is a DatetimeIndex
-vix.index = pd.to_datetime(vix.index)
-
-# Create a new column for the year extracted from the date index
-vix['Year'] = vix.index.year
-
-# Group by year and the "Spike_SMA" and "Spike_EMA" columns, then count occurrences
-spike_count_EMA = vix.groupby(['Year', 'Spike_EMA']).size().unstack(fill_value=0)
-
-display(spike_count_EMA)
-```
-
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th>Spike_EMA</th>
-      <th>False</th>
-      <th>True</th>
-    </tr>
-    <tr>
-      <th>Year</th>
-      <th></th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>1990</th>
-      <td>247</td>
-      <td>6</td>
-    </tr>
-    <tr>
-      <th>1991</th>
-      <td>251</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>1992</th>
-      <td>253</td>
-      <td>1</td>
-    </tr>
-    <tr>
-      <th>1993</th>
-      <td>251</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>1994</th>
-      <td>247</td>
-      <td>5</td>
-    </tr>
-    <tr>
-      <th>1995</th>
-      <td>252</td>
-      <td>0</td>
-    </tr>
-    <tr>
-      <th>1996</th>
-      <td>252</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>1997</th>
-      <td>250</td>
-      <td>3</td>
-    </tr>
-    <tr>
-      <th>1998</th>
-      <td>246</td>
-      <td>6</td>
-    </tr>
-    <tr>
-      <th>1999</th>
-      <td>250</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>2000</th>
-      <td>250</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>2001</th>
-      <td>241</td>
-      <td>7</td>
-    </tr>
-    <tr>
-      <th>2002</th>
-      <td>250</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>2003</th>
-      <td>251</td>
-      <td>1</td>
-    </tr>
-    <tr>
-      <th>2004</th>
-      <td>251</td>
-      <td>1</td>
-    </tr>
-    <tr>
-      <th>2005</th>
-      <td>250</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>2006</th>
-      <td>248</td>
-      <td>3</td>
-    </tr>
-    <tr>
-      <th>2007</th>
-      <td>242</td>
-      <td>9</td>
-    </tr>
-    <tr>
-      <th>2008</th>
-      <td>240</td>
-      <td>13</td>
-    </tr>
-    <tr>
-      <th>2009</th>
-      <td>251</td>
-      <td>1</td>
-    </tr>
-    <tr>
-      <th>2010</th>
-      <td>243</td>
-      <td>9</td>
-    </tr>
-    <tr>
-      <th>2011</th>
-      <td>242</td>
-      <td>10</td>
-    </tr>
-    <tr>
-      <th>2012</th>
-      <td>250</td>
-      <td>0</td>
-    </tr>
-    <tr>
-      <th>2013</th>
-      <td>250</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>2014</th>
-      <td>236</td>
-      <td>16</td>
-    </tr>
-    <tr>
-      <th>2015</th>
-      <td>243</td>
-      <td>9</td>
-    </tr>
-    <tr>
-      <th>2016</th>
-      <td>238</td>
-      <td>14</td>
-    </tr>
-    <tr>
-      <th>2017</th>
-      <td>244</td>
-      <td>7</td>
-    </tr>
-    <tr>
-      <th>2018</th>
-      <td>230</td>
       <td>21</td>
+      <td>32</td>
     </tr>
     <tr>
-      <th>2019</th>
-      <td>242</td>
-      <td>10</td>
+      <th>1</th>
+      <td>1991-03-14</td>
+      <td>14.94</td>
+      <td>1991-04-09</td>
+      <td>20.12</td>
+      <td>17</td>
+      <td>26</td>
     </tr>
     <tr>
-      <th>2020</th>
-      <td>228</td>
+      <th>2</th>
+      <td>1991-03-15</td>
+      <td>14.90</td>
+      <td>1991-04-09</td>
+      <td>20.12</td>
+      <td>16</td>
       <td>25</td>
     </tr>
     <tr>
-      <th>2021</th>
-      <td>239</td>
-      <td>13</td>
-    </tr>
-    <tr>
-      <th>2022</th>
-      <td>244</td>
-      <td>7</td>
-    </tr>
-    <tr>
-      <th>2023</th>
-      <td>248</td>
-      <td>2</td>
-    </tr>
-    <tr>
-      <th>2024</th>
-      <td>244</td>
-      <td>8</td>
-    </tr>
-    <tr>
-      <th>2025</th>
-      <td>236</td>
-      <td>14</td>
-    </tr>
-    <tr>
-      <th>2026</th>
-      <td>50</td>
+      <th>3</th>
+      <td>1991-08-13</td>
+      <td>14.73</td>
+      <td>1991-08-19</td>
+      <td>21.19</td>
       <td>4</td>
+      <td>6</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>1991-08-22</td>
+      <td>14.59</td>
+      <td>1991-11-15</td>
+      <td>21.18</td>
+      <td>60</td>
+      <td>85</td>
+    </tr>
+    <tr>
+      <th>...</th>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+    </tr>
+    <tr>
+      <th>2535</th>
+      <td>2026-08-13</td>
+      <td>14.80</td>
+      <td>2026-10-16</td>
+      <td>22.31</td>
+      <td>46</td>
+      <td>64</td>
+    </tr>
+    <tr>
+      <th>2536</th>
+      <td>2026-08-14</td>
+      <td>14.72</td>
+      <td>2026-10-16</td>
+      <td>22.31</td>
+      <td>45</td>
+      <td>63</td>
+    </tr>
+    <tr>
+      <th>2537</th>
+      <td>2026-08-28</td>
+      <td>14.84</td>
+      <td>2026-10-16</td>
+      <td>22.31</td>
+      <td>35</td>
+      <td>49</td>
+    </tr>
+    <tr>
+      <th>2538</th>
+      <td>2026-09-04</td>
+      <td>14.58</td>
+      <td>2026-10-16</td>
+      <td>22.31</td>
+      <td>30</td>
+      <td>42</td>
+    </tr>
+    <tr>
+      <th>2539</th>
+      <td>2026-09-22</td>
+      <td>14.95</td>
+      <td>2026-10-16</td>
+      <td>22.31</td>
+      <td>18</td>
+      <td>24</td>
     </tr>
   </tbody>
 </table>
+<p>2540 rows × 6 columns</p>
 </div>
 
 
+Here's the distribution of those wait times, in trading days:
+
 
 ```python
-# Plotting
+# Plot histogram for wait times
 plt.figure(figsize=(10, 6))
-
-# Bar positions
-x = np.arange(len(spike_count_SMA[True].index))
-width = 0.35
-
-# Plot SMA bars
-plt.bar(x - width / 2, spike_count_SMA[True].values, width, color="steelblue", label="Spike Counts Using SMA")
-
-# Plot EMA bars
-plt.bar(x + width / 2, spike_count_EMA[True].values, width, color="forestgreen", label="Spike Counts Using EMA")
-
-# Set X axis
-plt.xlabel("Year", fontsize=10)
-plt.xticks(x, spike_count_SMA[True].index, rotation=30)
-plt.xlim(x[0] - 2 * width, x[-1] + 2 * width)
-
-# Set Y axis
-y_tick_spacing = 2  # Specify the interval for y-axis ticks
-plt.gca().yaxis.set_major_locator(MultipleLocator(y_tick_spacing))
-plt.ylabel("Count")
-plt.yticks()
-
-# Set title, layout, grid, and legend
-plt.title("Yearly Totals Of Spike Counts")
-plt.tight_layout()
-plt.grid(True, linestyle='--', alpha=0.7)
+plt.hist(res_lt15_to_gt20['wait_trading_days'].dropna(), bins=200, alpha=0.5, label='LT 15 to GT 20')
+plt.xlabel('Days')
+plt.ylabel('Frequency')
+plt.title('Wait Times for VIX Highs')
 plt.legend()
-
-# Save figure and display plot
-plt.savefig("08_Spike_Counts.png", dpi=300, bbox_inches="tight")
 plt.show()
 ```
 
 
     
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_120_0.png)
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_110_0.png)
     
 
 
-### Spike Counts (Signals) Plots By Year
-
-
-```python
-def vix_plot(start_year, end_year, x_tick_spacing):
-    # Start and end dates
-    start_date = start_year + '-01-01'
-    end_date = end_year + '-12-31'
-
-    # Create temporary dataframe for the specified date range
-    vix_temp = vix[(vix.index >= start_date) & (vix.index <= end_date)]
-
-    # Plotting
-    plt.figure(figsize=(10, 6))
-
-    # Plot data
-    plt.plot(vix_temp.index, vix_temp['High'], label='High', linestyle='-', color='steelblue', linewidth=1)
-    plt.plot(vix_temp.index, vix_temp['Low'], label='Low', linestyle='-', color='brown', linewidth=1)
-    plt.plot(vix_temp.index, vix_temp['High_SMA_10'], label='10 Day High SMA', linestyle='-', color='red', linewidth=1)
-    plt.plot(vix_temp.index, vix_temp['High_SMA_20'], label='20 Day High SMA', linestyle='-', color='orange', linewidth=1)
-    plt.plot(vix_temp.index, vix_temp['High_SMA_50'], label='50 Day High SMA', linestyle='-', color='green', linewidth=1)
-    plt.scatter(vix_temp[vix_temp['Spike_SMA'] == True].index, vix_temp[vix_temp['Spike_SMA'] == True]['High'], label='Spike (High > 1.25 * 10 Day High SMA)', linestyle='-', color='black', s=20)
-
-    # Set X axis
-    plt.gca().xaxis.set_major_locator(mdates.MonthLocator(interval=x_tick_spacing))
-    plt.gca().xaxis.set_major_formatter(mdates.DateFormatter('%b %Y'))
-    plt.xlabel("Date")
-    plt.xticks(rotation=30)
-
-    # Set Y axis
-    y_tick_spacing = 5  # Specify the interval for y-axis ticks
-    plt.gca().yaxis.set_major_locator(MultipleLocator(y_tick_spacing))
-    plt.ylabel("VIX")
-    plt.yticks()
-
-    # Set title, layout, grid, and legend
-    plt.title(f"CBOE Volatility Index (VIX), {start_year} - {end_year}")
-    plt.tight_layout()
-    plt.grid(True, linestyle='--', alpha=0.7)
-    plt.legend()
-
-    # Save figure and display plot
-    plt.savefig(f"09_VIX_SMA_Spike_{start_year}_{end_year}.png", dpi=300, bbox_inches="tight")
-    plt.show()
-```
-
-#### Yearly Plots
+The empirical cumulative distribution function (CDF) of the wait times gives the probability that the wait is less than or equal to a given number of trading days:
 
 
 ```python
-for year in range(1990, 2027):
-    vix_plot(str(year), str(year), x_tick_spacing=1)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_0.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_1.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_2.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_3.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_4.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_5.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_6.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_7.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_8.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_9.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_10.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_11.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_12.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_13.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_14.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_15.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_16.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_17.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_18.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_19.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_20.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_21.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_22.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_23.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_24.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_25.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_26.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_27.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_28.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_29.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_30.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_31.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_32.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_33.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_34.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_35.png)
-    
-
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_124_36.png)
-    
-
-
-### Spike Counts (Signals) Plots By Decade
-
-#### 1990 - 1994
-
-
-```python
-vix_plot('1990', '1994', x_tick_spacing=2)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_127_0.png)
-    
-
-
-#### 1995 - 1999
-
-
-```python
-vix_plot('1995', '1999', x_tick_spacing=2)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_129_0.png)
-    
-
-
-#### 2000 - 2004
-
-
-```python
-vix_plot('2000', '2004', x_tick_spacing=2)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_131_0.png)
-    
-
-
-#### 2005 - 2009
-
-
-```python
-vix_plot('2005', '2009', x_tick_spacing=2)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_133_0.png)
-    
-
-
-#### 2010 - 2014
-
-
-```python
-vix_plot('2010', '2014', x_tick_spacing=2)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_135_0.png)
-    
-
-
-#### 2015 - 2019
-
-
-```python
-vix_plot('2015', '2019', x_tick_spacing=2)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_137_0.png)
-    
-
-
-#### 2020 - 2024
-
-
-```python
-vix_plot('2020', '2024', x_tick_spacing=2)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_139_0.png)
-    
-
-
-#### 2025 - Present
-
-
-```python
-vix_plot('2025', '2029', x_tick_spacing=1)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_141_0.png)
-    
-
-
-## Trading History
-
-### Trades Executed
-
-
-```python
-# from schwab_order_history import schwab_order_history
+def compute_wait_cdf(
+    waits_df: pd.DataFrame,
+    column: str = "wait_trading_days",
+) -> pd.DataFrame:
+    """
+    Compute the empirical CDF for wait times.
+
+    Returns a DataFrame with:
+      - 'wait': unique wait values (sorted)
+      - 'count': frequency for each wait
+      - 'cdf': cumulative probability P(Wait <= x)
+      - 'ccdf': complementary CDF = 1 - cdf (P(Wait > x))
+    """
+    # Drop NaNs; don't cast to int (keep original type)
+    waits = waits_df[column].dropna().to_numpy()
+    if waits.size == 0:
+        return pd.DataFrame(columns=["wait", "count", "cdf", "ccdf"])
+
+    # Unique values and counts
+    vals, counts = np.unique(waits, return_counts=True)
+    cum_counts = np.cumsum(counts)
+    n = waits.size
+    cdf = cum_counts / n
+    ccdf = 1.0 - cdf
+
+    out = pd.DataFrame(
+        {"wait": vals, "count": counts, "cdf": cdf, "ccdf": ccdf}
+    )
+    return out
 ```
 
 
 ```python
-# from datetime import datetime
-# import pandas as pd
+cdf_df = compute_wait_cdf(
+    waits_df=res_lt15_to_gt20,
+    column="wait_trading_days",
+)
 
-# # Define your date ranges
-# range_2024 = {
-#     "from": "2024-01-01T00:00:00.000Z",
-#     "to": "2024-12-31T23:59:59.000Z",
-# }
+display(cdf_df)
+```
 
-# range_2025 = {
-#     "from": "2025-01-01T00:00:00.000Z",
-#     "to": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S.000Z"),
-# }
 
-# # Pull both sets of orders
-# df_2024 = schwab_order_history(
-#     max_results=1000,  # or whatever large number you want
-#     from_entered_time=range_2024["from"],
-#     to_entered_time=range_2024["to"],
-#     account_id=None,  # or pass your specific encrypted account ID
-# )
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
 
-# df_2025 = schwab_order_history(
-#     max_results=1000,
-#     from_entered_time=range_2025["from"],
-#     to_entered_time=range_2025["to"],
-#     account_id=None,
-# )
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
 
-# # Combine the two dataframes
-# df_all = pd.concat([df_2024, df_2025], ignore_index=True)
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>wait</th>
+      <th>count</th>
+      <th>cdf</th>
+      <th>ccdf</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>1</td>
+      <td>1</td>
+      <td>0.00</td>
+      <td>1.00</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>2</td>
+      <td>7</td>
+      <td>0.00</td>
+      <td>1.00</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>3</td>
+      <td>11</td>
+      <td>0.01</td>
+      <td>0.99</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>4</td>
+      <td>15</td>
+      <td>0.01</td>
+      <td>0.99</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>5</td>
+      <td>15</td>
+      <td>0.02</td>
+      <td>0.98</td>
+    </tr>
+    <tr>
+      <th>...</th>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+    </tr>
+    <tr>
+      <th>461</th>
+      <td>472</td>
+      <td>1</td>
+      <td>1.00</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>462</th>
+      <td>478</td>
+      <td>1</td>
+      <td>1.00</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>463</th>
+      <td>479</td>
+      <td>1</td>
+      <td>1.00</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>464</th>
+      <td>493</td>
+      <td>1</td>
+      <td>1.00</td>
+      <td>0.00</td>
+    </tr>
+    <tr>
+      <th>465</th>
+      <td>494</td>
+      <td>1</td>
+      <td>1.00</td>
+      <td>0.00</td>
+    </tr>
+  </tbody>
+</table>
+<p>466 rows × 4 columns</p>
+</div>
 
+
+
+```python
+# Plot CDF
+plt.figure(figsize=(10, 6))
+plt.plot(cdf_df['wait'], cdf_df['cdf'])
+plt.title('CDF of LT 15 to GT 20')
+plt.xlabel('Wait')
+plt.ylabel('CDF')
+plt.grid()
+plt.show()
+```
+
+
+    
+![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_114_0.png)
+    
+
+
+Taking a different approach, we can compute the empirical probability that the VIX reaches a given daily high within a given number of trading days, across all starting days in the dataset. The rows of the table are the horizons (in trading days), and the columns are the threshold levels:
+
+
+```python
+def empirical_hit_probabilities(
+    df: pd.DataFrame,
+    high_col: str,
+    thresholds,
+    horizons,
+) -> pd.DataFrame:
+
+    """
+    Compute empirical probability of reaching a threshold high within given horizons.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Sorted daily data with a High column.
+    high_col : str
+        Name of the column with daily highs.
+    thresholds : list of floats
+        Target levels (e.g. [18,19,20,21,22]).
+    horizons : list of ints
+        Lookahead windows in trading days.
+
+    Returns
+    -------
+    pd.DataFrame
+        Rows = horizons, Cols = thresholds, entries = probability [0,1].
+    """
+
+    df = df.sort_index()
+    highs = df[high_col].values
+    n = len(highs)
+
+    probs = pd.DataFrame(index=horizons, columns=thresholds, dtype=float)
+
+    for h in horizons:
+        valid_starts = n - h  # last h days have incomplete windows
+        if valid_starts <= 0:
+            continue
+        window_max = np.array([highs[i+1:i+h+1].max() for i in range(valid_starts)])
+        # note: exclude same day (i+1:...) so it's "future" only
+        for thr in thresholds:
+            hits = (window_max >= thr).sum()
+            probs.loc[h, thr] = hits / valid_starts
+
+    return probs
 ```
 
 
 ```python
-# df_2024
+probs = empirical_hit_probabilities(
+    df=vix,
+    high_col="High",
+    thresholds=range(15, 35),
+    horizons=range(5, 101, 5),
+)
+
+display(probs)
 ```
+
+
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>15</th>
+      <th>16</th>
+      <th>17</th>
+      <th>18</th>
+      <th>19</th>
+      <th>20</th>
+      <th>21</th>
+      <th>22</th>
+      <th>23</th>
+      <th>24</th>
+      <th>25</th>
+      <th>26</th>
+      <th>27</th>
+      <th>28</th>
+      <th>29</th>
+      <th>30</th>
+      <th>31</th>
+      <th>32</th>
+      <th>33</th>
+      <th>34</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>5</th>
+      <td>0.79</td>
+      <td>0.73</td>
+      <td>0.66</td>
+      <td>0.60</td>
+      <td>0.54</td>
+      <td>0.49</td>
+      <td>0.44</td>
+      <td>0.39</td>
+      <td>0.35</td>
+      <td>0.30</td>
+      <td>0.26</td>
+      <td>0.23</td>
+      <td>0.20</td>
+      <td>0.18</td>
+      <td>0.16</td>
+      <td>0.14</td>
+      <td>0.12</td>
+      <td>0.10</td>
+      <td>0.09</td>
+      <td>0.08</td>
+    </tr>
+    <tr>
+      <th>10</th>
+      <td>0.83</td>
+      <td>0.78</td>
+      <td>0.72</td>
+      <td>0.65</td>
+      <td>0.59</td>
+      <td>0.54</td>
+      <td>0.49</td>
+      <td>0.43</td>
+      <td>0.40</td>
+      <td>0.35</td>
+      <td>0.30</td>
+      <td>0.27</td>
+      <td>0.25</td>
+      <td>0.22</td>
+      <td>0.19</td>
+      <td>0.17</td>
+      <td>0.15</td>
+      <td>0.12</td>
+      <td>0.11</td>
+      <td>0.10</td>
+    </tr>
+    <tr>
+      <th>15</th>
+      <td>0.86</td>
+      <td>0.81</td>
+      <td>0.75</td>
+      <td>0.69</td>
+      <td>0.63</td>
+      <td>0.58</td>
+      <td>0.53</td>
+      <td>0.47</td>
+      <td>0.43</td>
+      <td>0.38</td>
+      <td>0.34</td>
+      <td>0.31</td>
+      <td>0.28</td>
+      <td>0.26</td>
+      <td>0.22</td>
+      <td>0.20</td>
+      <td>0.17</td>
+      <td>0.15</td>
+      <td>0.13</td>
+      <td>0.12</td>
+    </tr>
+    <tr>
+      <th>20</th>
+      <td>0.88</td>
+      <td>0.84</td>
+      <td>0.78</td>
+      <td>0.72</td>
+      <td>0.66</td>
+      <td>0.61</td>
+      <td>0.56</td>
+      <td>0.50</td>
+      <td>0.46</td>
+      <td>0.41</td>
+      <td>0.37</td>
+      <td>0.33</td>
+      <td>0.31</td>
+      <td>0.28</td>
+      <td>0.25</td>
+      <td>0.22</td>
+      <td>0.19</td>
+      <td>0.16</td>
+      <td>0.15</td>
+      <td>0.14</td>
+    </tr>
+    <tr>
+      <th>25</th>
+      <td>0.90</td>
+      <td>0.86</td>
+      <td>0.80</td>
+      <td>0.74</td>
+      <td>0.68</td>
+      <td>0.63</td>
+      <td>0.59</td>
+      <td>0.52</td>
+      <td>0.49</td>
+      <td>0.43</td>
+      <td>0.39</td>
+      <td>0.36</td>
+      <td>0.34</td>
+      <td>0.31</td>
+      <td>0.27</td>
+      <td>0.24</td>
+      <td>0.22</td>
+      <td>0.18</td>
+      <td>0.17</td>
+      <td>0.15</td>
+    </tr>
+    <tr>
+      <th>30</th>
+      <td>0.91</td>
+      <td>0.88</td>
+      <td>0.82</td>
+      <td>0.76</td>
+      <td>0.71</td>
+      <td>0.66</td>
+      <td>0.62</td>
+      <td>0.54</td>
+      <td>0.51</td>
+      <td>0.45</td>
+      <td>0.42</td>
+      <td>0.38</td>
+      <td>0.36</td>
+      <td>0.33</td>
+      <td>0.29</td>
+      <td>0.26</td>
+      <td>0.23</td>
+      <td>0.20</td>
+      <td>0.19</td>
+      <td>0.17</td>
+    </tr>
+    <tr>
+      <th>35</th>
+      <td>0.92</td>
+      <td>0.89</td>
+      <td>0.83</td>
+      <td>0.78</td>
+      <td>0.73</td>
+      <td>0.68</td>
+      <td>0.64</td>
+      <td>0.57</td>
+      <td>0.53</td>
+      <td>0.47</td>
+      <td>0.44</td>
+      <td>0.41</td>
+      <td>0.38</td>
+      <td>0.35</td>
+      <td>0.31</td>
+      <td>0.28</td>
+      <td>0.25</td>
+      <td>0.22</td>
+      <td>0.20</td>
+      <td>0.19</td>
+    </tr>
+    <tr>
+      <th>40</th>
+      <td>0.93</td>
+      <td>0.90</td>
+      <td>0.85</td>
+      <td>0.79</td>
+      <td>0.74</td>
+      <td>0.70</td>
+      <td>0.66</td>
+      <td>0.58</td>
+      <td>0.55</td>
+      <td>0.49</td>
+      <td>0.45</td>
+      <td>0.42</td>
+      <td>0.40</td>
+      <td>0.37</td>
+      <td>0.32</td>
+      <td>0.29</td>
+      <td>0.27</td>
+      <td>0.23</td>
+      <td>0.22</td>
+      <td>0.20</td>
+    </tr>
+    <tr>
+      <th>45</th>
+      <td>0.94</td>
+      <td>0.91</td>
+      <td>0.86</td>
+      <td>0.81</td>
+      <td>0.76</td>
+      <td>0.71</td>
+      <td>0.68</td>
+      <td>0.60</td>
+      <td>0.57</td>
+      <td>0.50</td>
+      <td>0.47</td>
+      <td>0.44</td>
+      <td>0.42</td>
+      <td>0.39</td>
+      <td>0.34</td>
+      <td>0.31</td>
+      <td>0.28</td>
+      <td>0.25</td>
+      <td>0.23</td>
+      <td>0.21</td>
+    </tr>
+    <tr>
+      <th>50</th>
+      <td>0.94</td>
+      <td>0.92</td>
+      <td>0.87</td>
+      <td>0.82</td>
+      <td>0.77</td>
+      <td>0.73</td>
+      <td>0.69</td>
+      <td>0.62</td>
+      <td>0.59</td>
+      <td>0.52</td>
+      <td>0.49</td>
+      <td>0.46</td>
+      <td>0.44</td>
+      <td>0.41</td>
+      <td>0.36</td>
+      <td>0.32</td>
+      <td>0.30</td>
+      <td>0.26</td>
+      <td>0.24</td>
+      <td>0.23</td>
+    </tr>
+    <tr>
+      <th>55</th>
+      <td>0.95</td>
+      <td>0.93</td>
+      <td>0.88</td>
+      <td>0.83</td>
+      <td>0.79</td>
+      <td>0.74</td>
+      <td>0.71</td>
+      <td>0.63</td>
+      <td>0.60</td>
+      <td>0.53</td>
+      <td>0.50</td>
+      <td>0.47</td>
+      <td>0.45</td>
+      <td>0.42</td>
+      <td>0.37</td>
+      <td>0.34</td>
+      <td>0.31</td>
+      <td>0.28</td>
+      <td>0.26</td>
+      <td>0.24</td>
+    </tr>
+    <tr>
+      <th>60</th>
+      <td>0.95</td>
+      <td>0.93</td>
+      <td>0.89</td>
+      <td>0.84</td>
+      <td>0.80</td>
+      <td>0.76</td>
+      <td>0.73</td>
+      <td>0.64</td>
+      <td>0.62</td>
+      <td>0.54</td>
+      <td>0.51</td>
+      <td>0.49</td>
+      <td>0.47</td>
+      <td>0.43</td>
+      <td>0.38</td>
+      <td>0.35</td>
+      <td>0.33</td>
+      <td>0.29</td>
+      <td>0.27</td>
+      <td>0.25</td>
+    </tr>
+    <tr>
+      <th>65</th>
+      <td>0.96</td>
+      <td>0.94</td>
+      <td>0.89</td>
+      <td>0.85</td>
+      <td>0.81</td>
+      <td>0.77</td>
+      <td>0.74</td>
+      <td>0.66</td>
+      <td>0.63</td>
+      <td>0.55</td>
+      <td>0.53</td>
+      <td>0.50</td>
+      <td>0.48</td>
+      <td>0.45</td>
+      <td>0.40</td>
+      <td>0.37</td>
+      <td>0.34</td>
+      <td>0.30</td>
+      <td>0.28</td>
+      <td>0.27</td>
+    </tr>
+    <tr>
+      <th>70</th>
+      <td>0.96</td>
+      <td>0.95</td>
+      <td>0.90</td>
+      <td>0.86</td>
+      <td>0.82</td>
+      <td>0.78</td>
+      <td>0.76</td>
+      <td>0.67</td>
+      <td>0.64</td>
+      <td>0.56</td>
+      <td>0.54</td>
+      <td>0.51</td>
+      <td>0.50</td>
+      <td>0.46</td>
+      <td>0.41</td>
+      <td>0.38</td>
+      <td>0.35</td>
+      <td>0.31</td>
+      <td>0.29</td>
+      <td>0.28</td>
+    </tr>
+    <tr>
+      <th>75</th>
+      <td>0.97</td>
+      <td>0.95</td>
+      <td>0.91</td>
+      <td>0.86</td>
+      <td>0.83</td>
+      <td>0.79</td>
+      <td>0.77</td>
+      <td>0.68</td>
+      <td>0.65</td>
+      <td>0.57</td>
+      <td>0.55</td>
+      <td>0.53</td>
+      <td>0.51</td>
+      <td>0.47</td>
+      <td>0.42</td>
+      <td>0.40</td>
+      <td>0.36</td>
+      <td>0.32</td>
+      <td>0.30</td>
+      <td>0.29</td>
+    </tr>
+    <tr>
+      <th>80</th>
+      <td>0.97</td>
+      <td>0.96</td>
+      <td>0.91</td>
+      <td>0.87</td>
+      <td>0.84</td>
+      <td>0.80</td>
+      <td>0.78</td>
+      <td>0.69</td>
+      <td>0.66</td>
+      <td>0.58</td>
+      <td>0.56</td>
+      <td>0.54</td>
+      <td>0.52</td>
+      <td>0.48</td>
+      <td>0.43</td>
+      <td>0.41</td>
+      <td>0.38</td>
+      <td>0.34</td>
+      <td>0.32</td>
+      <td>0.30</td>
+    </tr>
+    <tr>
+      <th>85</th>
+      <td>0.97</td>
+      <td>0.96</td>
+      <td>0.92</td>
+      <td>0.87</td>
+      <td>0.85</td>
+      <td>0.81</td>
+      <td>0.79</td>
+      <td>0.70</td>
+      <td>0.67</td>
+      <td>0.59</td>
+      <td>0.57</td>
+      <td>0.55</td>
+      <td>0.53</td>
+      <td>0.49</td>
+      <td>0.44</td>
+      <td>0.42</td>
+      <td>0.39</td>
+      <td>0.35</td>
+      <td>0.33</td>
+      <td>0.31</td>
+    </tr>
+    <tr>
+      <th>90</th>
+      <td>0.98</td>
+      <td>0.96</td>
+      <td>0.92</td>
+      <td>0.88</td>
+      <td>0.85</td>
+      <td>0.82</td>
+      <td>0.80</td>
+      <td>0.71</td>
+      <td>0.68</td>
+      <td>0.60</td>
+      <td>0.58</td>
+      <td>0.56</td>
+      <td>0.54</td>
+      <td>0.50</td>
+      <td>0.45</td>
+      <td>0.43</td>
+      <td>0.40</td>
+      <td>0.36</td>
+      <td>0.34</td>
+      <td>0.32</td>
+    </tr>
+    <tr>
+      <th>95</th>
+      <td>0.98</td>
+      <td>0.97</td>
+      <td>0.93</td>
+      <td>0.89</td>
+      <td>0.86</td>
+      <td>0.82</td>
+      <td>0.81</td>
+      <td>0.71</td>
+      <td>0.69</td>
+      <td>0.61</td>
+      <td>0.59</td>
+      <td>0.57</td>
+      <td>0.55</td>
+      <td>0.51</td>
+      <td>0.46</td>
+      <td>0.45</td>
+      <td>0.41</td>
+      <td>0.37</td>
+      <td>0.35</td>
+      <td>0.33</td>
+    </tr>
+    <tr>
+      <th>100</th>
+      <td>0.98</td>
+      <td>0.97</td>
+      <td>0.93</td>
+      <td>0.89</td>
+      <td>0.86</td>
+      <td>0.83</td>
+      <td>0.82</td>
+      <td>0.72</td>
+      <td>0.70</td>
+      <td>0.62</td>
+      <td>0.60</td>
+      <td>0.58</td>
+      <td>0.56</td>
+      <td>0.52</td>
+      <td>0.47</td>
+      <td>0.46</td>
+      <td>0.43</td>
+      <td>0.38</td>
+      <td>0.36</td>
+      <td>0.35</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+
+Finally, we can condition those probabilities on the current level of the VIX. Instead of using every day in the dataset as a starting point, `conditional_hit_probabilities` only uses the days where the daily high was within a tolerance of a given level:
 
 
 ```python
-# # Filter for symbols that start with "VIX"
-# df_vix = df_all[df_all["symbol"].str.startswith("VIX")].copy()
-# df_vix = df_vix.sort_values(by=['symbol', 'execution_time'], ascending=[True, True])
+def conditional_hit_probabilities(
+    df: pd.DataFrame,
+    today_high: float,
+    high_col: str,
+    thresholds,
+    horizons,
+    tolerance: float,  # how close history must be to today's high
+) -> pd.DataFrame:
+
+    """
+    Conditional probability of hitting thresholds within horizons,
+    given today's high is near `today_high`.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Daily data with highs.
+    today_high : float
+        Today's observed high.
+    high_col : str
+        Column containing the daily highs.
+    thresholds : list of floats
+        Target levels to evaluate (e.g., [18,19,20,...]).
+    horizons : list of ints
+        Lookahead windows (in trading days).
+    tolerance : float
+        Acceptable deviation from today's high when finding historical analogues.
+
+    Returns
+    -------
+    pd.DataFrame
+        Probabilities indexed by horizon (rows) and thresholds (columns).
+    """
+
+    df = df.sort_index()
+    highs = df[high_col].values
+    n = len(highs)
+
+    # Find indices where the high ~ today's high
+    candidates = np.where((highs >= today_high - tolerance) & (highs <= today_high + tolerance))[0]
+    if len(candidates) == 0:
+        raise ValueError("No historical days found within tolerance of today's high")
+
+    probs = pd.DataFrame(index=horizons, columns=thresholds, dtype=float)
+
+    for h in horizons:
+        valid_hits = 0
+        total = 0
+        for i in candidates:
+            if i + h < n:  # need full window
+                window_max = highs[i+1:i+h+1].max()  # strictly future days
+                for thr in thresholds:
+                    if np.isnan(probs.loc[h, thr]):
+                        probs.loc[h, thr] = 0.0
+                    if window_max >= thr:
+                        probs.loc[h, thr] += 1
+                total += 1
+        if total > 0:
+            probs.loc[h] /= total  # normalize to probability
+        else:
+            probs.loc[h] = np.nan  # no valid examples
+
+    return probs
 ```
+
+Using the previous trading day's high as an example:
 
 
 ```python
-# df_vix
+# Get yesterday's high as an example
+yesterday = vix.iloc[-2]
+yesterday_high = vix['High'].iloc[-2]
+
+display(yesterday)
+display(yesterday_high)
+
+cond_probs = conditional_hit_probabilities(
+    df=vix,
+    today_high=yesterday_high,
+    high_col="High",
+    thresholds=range(15, 31),
+    horizons=range(5, 71, 5),
+    tolerance=0.25
+)
+
+display(cond_probs)
 ```
 
-### Trades Executed
+
+    Close   18.38
+    High    19.93
+    Low     18.19
+    Open    19.86
+    Name: 2026-12-02 00:00:00, dtype: float64
 
 
-```python
-# Import CSV file of VIX transactions from IRA and Brokerage accounts
-vix_transactions_IRA = pd.read_csv(DATA_MANUAL_DIR / "VIX_Transactions_IRA.csv")
-vix_transactions_Brokerage = pd.read_excel(DATA_MANUAL_DIR / "VIX_Transactions_Brokerage.xlsx", sheet_name="VIX_Transactions_Brokerage")
-```
 
-
-```python
-# Combine the two DataFrames
-vix_transactions = pd.concat([vix_transactions_IRA, vix_transactions_Brokerage], ignore_index=True)
-
-# Drop unnecessary columns
-vix_transactions.drop(columns = {'Description'}, inplace=True)
-
-# Convert Amount, Price, and Fees & Comm columns to numeric
-vix_transactions['Amount'] = vix_transactions['Amount'].replace({'\$': '', ',': ''}, regex=True).astype(float)
-vix_transactions['Price'] = vix_transactions['Price'].replace({'\$': '', ',': ''}, regex=True).astype(float)
-vix_transactions['Fees & Comm'] = vix_transactions['Fees & Comm'].replace({'\$': '', ',': ''}, regex=True).astype(float)
-
-# Convert Amount column to absolute values
-vix_transactions['Amount'] = abs(vix_transactions['Amount'])
-
-# Extract date for option expiration with regex (MM/DD/YYYY)
-vix_transactions["Exp_Date"] = vix_transactions["Symbol"].str.extract(r'(\d{2}/\d{2}/\d{4})')
-
-# Extract date for option strike price with regex and convert to float
-vix_transactions["Strike_Price"] = vix_transactions["Symbol"].str.extract(r'(\d{2}\.\d{2})').astype(float)
-
-# Convert expiration date and trade date to datetime
-vix_transactions["Exp_Date"] = pd.to_datetime(vix_transactions["Exp_Date"], format="%m/%d/%Y")
-vix_transactions['Date'] = pd.to_datetime(vix_transactions['Date'])
-
-# Rename date to trade date
-vix_transactions.rename(columns={'Date': 'Trade_Date'}, inplace=True)
-
-# Sort by Exp_Date, then Strike_Price, then Trade_Date
-vix_transactions.sort_values(by=['Exp_Date', 'Strike_Price', 'Trade_Date'], ascending=[True, True, True], inplace=True)
-
-# Reset index
-vix_transactions.reset_index(drop=True, inplace=True)
-vix_transactions
-```
-
+    np.float64(19.93000030517578)
 
 
 
@@ -8243,727 +8704,297 @@ vix_transactions
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>Trade_Date</th>
-      <th>Action</th>
-      <th>Symbol</th>
-      <th>Quantity</th>
-      <th>Price</th>
-      <th>Fees &amp; Comm</th>
-      <th>Amount</th>
-      <th>Approx_VIX_Level</th>
-      <th>Comments</th>
-      <th>Exp_Date</th>
-      <th>Strike_Price</th>
+      <th>15</th>
+      <th>16</th>
+      <th>17</th>
+      <th>18</th>
+      <th>19</th>
+      <th>20</th>
+      <th>21</th>
+      <th>22</th>
+      <th>23</th>
+      <th>24</th>
+      <th>25</th>
+      <th>26</th>
+      <th>27</th>
+      <th>28</th>
+      <th>29</th>
+      <th>30</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th>0</th>
-      <td>2024-08-05</td>
-      <td>Buy to Open</td>
-      <td>VIX 09/18/2024 34.00 P</td>
-      <td>1</td>
-      <td>10.95</td>
-      <td>1.08</td>
-      <td>1096.08</td>
-      <td>34.33</td>
-      <td>NaN</td>
-      <td>2024-09-18</td>
-      <td>34.00</td>
+      <th>5</th>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.99</td>
+      <td>0.91</td>
+      <td>0.74</td>
+      <td>0.49</td>
+      <td>0.28</td>
+      <td>0.21</td>
+      <td>0.13</td>
+      <td>0.09</td>
+      <td>0.06</td>
+      <td>0.04</td>
+      <td>0.03</td>
+      <td>0.01</td>
+      <td>0.01</td>
     </tr>
     <tr>
-      <th>1</th>
-      <td>2024-08-21</td>
-      <td>Sell to Close</td>
-      <td>VIX 09/18/2024 34.00 P</td>
-      <td>1</td>
-      <td>17.95</td>
-      <td>1.08</td>
-      <td>1793.92</td>
-      <td>16.50</td>
-      <td>NaN</td>
-      <td>2024-09-18</td>
-      <td>34.00</td>
+      <th>10</th>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.96</td>
+      <td>0.85</td>
+      <td>0.64</td>
+      <td>0.41</td>
+      <td>0.32</td>
+      <td>0.21</td>
+      <td>0.14</td>
+      <td>0.08</td>
+      <td>0.05</td>
+      <td>0.04</td>
+      <td>0.02</td>
+      <td>0.02</td>
     </tr>
     <tr>
-      <th>2</th>
-      <td>2024-08-05</td>
-      <td>Buy to Open</td>
-      <td>VIX 10/16/2024 40.00 P</td>
-      <td>1</td>
-      <td>16.35</td>
-      <td>1.08</td>
-      <td>1636.08</td>
-      <td>42.71</td>
-      <td>NaN</td>
-      <td>2024-10-16</td>
-      <td>40.00</td>
+      <th>15</th>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.97</td>
+      <td>0.88</td>
+      <td>0.72</td>
+      <td>0.52</td>
+      <td>0.42</td>
+      <td>0.28</td>
+      <td>0.19</td>
+      <td>0.14</td>
+      <td>0.10</td>
+      <td>0.08</td>
+      <td>0.04</td>
+      <td>0.04</td>
     </tr>
     <tr>
-      <th>3</th>
-      <td>2024-09-18</td>
-      <td>Sell to Close</td>
-      <td>VIX 10/16/2024 40.00 P</td>
-      <td>1</td>
-      <td>21.54</td>
-      <td>1.08</td>
-      <td>2152.92</td>
-      <td>18.85</td>
-      <td>NaN</td>
-      <td>2024-10-16</td>
-      <td>40.00</td>
+      <th>20</th>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.97</td>
+      <td>0.90</td>
+      <td>0.80</td>
+      <td>0.60</td>
+      <td>0.49</td>
+      <td>0.34</td>
+      <td>0.23</td>
+      <td>0.21</td>
+      <td>0.18</td>
+      <td>0.14</td>
+      <td>0.09</td>
+      <td>0.07</td>
     </tr>
     <tr>
-      <th>4</th>
-      <td>2024-08-07</td>
-      <td>Buy to Open</td>
-      <td>VIX 11/20/2024 25.00 P</td>
-      <td>2</td>
-      <td>5.90</td>
-      <td>2.16</td>
-      <td>1182.16</td>
-      <td>27.11</td>
-      <td>NaN</td>
-      <td>2024-11-20</td>
-      <td>25.00</td>
+      <th>25</th>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.97</td>
+      <td>0.91</td>
+      <td>0.83</td>
+      <td>0.64</td>
+      <td>0.55</td>
+      <td>0.40</td>
+      <td>0.28</td>
+      <td>0.25</td>
+      <td>0.22</td>
+      <td>0.18</td>
+      <td>0.15</td>
+      <td>0.12</td>
     </tr>
     <tr>
-      <th>...</th>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
+      <th>30</th>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.98</td>
+      <td>0.91</td>
+      <td>0.83</td>
+      <td>0.65</td>
+      <td>0.57</td>
+      <td>0.42</td>
+      <td>0.31</td>
+      <td>0.28</td>
+      <td>0.24</td>
+      <td>0.20</td>
+      <td>0.17</td>
+      <td>0.14</td>
     </tr>
     <tr>
-      <th>61</th>
-      <td>2025-10-08</td>
-      <td>Sell to Close</td>
-      <td>VIX 11/19/2025 21.00 C</td>
-      <td>10</td>
-      <td>1.83</td>
-      <td>9.31</td>
-      <td>1820.69</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>2025-11-19</td>
-      <td>21.00</td>
+      <th>35</th>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.98</td>
+      <td>0.92</td>
+      <td>0.85</td>
+      <td>0.68</td>
+      <td>0.61</td>
+      <td>0.44</td>
+      <td>0.36</td>
+      <td>0.33</td>
+      <td>0.29</td>
+      <td>0.24</td>
+      <td>0.20</td>
+      <td>0.17</td>
     </tr>
     <tr>
-      <th>62</th>
-      <td>2025-09-11</td>
-      <td>Buy to Open</td>
-      <td>VIX 12/17/2025 17.00 C</td>
-      <td>10</td>
-      <td>3.90</td>
-      <td>10.81</td>
-      <td>3910.81</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>2025-12-17</td>
-      <td>17.00</td>
+      <th>40</th>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.98</td>
+      <td>0.93</td>
+      <td>0.85</td>
+      <td>0.70</td>
+      <td>0.63</td>
+      <td>0.45</td>
+      <td>0.39</td>
+      <td>0.36</td>
+      <td>0.33</td>
+      <td>0.26</td>
+      <td>0.22</td>
+      <td>0.18</td>
     </tr>
     <tr>
-      <th>63</th>
-      <td>2025-10-10</td>
-      <td>Sell to Close</td>
-      <td>VIX 12/17/2025 17.00 C</td>
-      <td>10</td>
-      <td>4.60</td>
-      <td>10.81</td>
-      <td>4589.19</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>2025-12-17</td>
-      <td>17.00</td>
+      <th>45</th>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.98</td>
+      <td>0.93</td>
+      <td>0.86</td>
+      <td>0.73</td>
+      <td>0.65</td>
+      <td>0.48</td>
+      <td>0.42</td>
+      <td>0.40</td>
+      <td>0.37</td>
+      <td>0.28</td>
+      <td>0.24</td>
+      <td>0.19</td>
     </tr>
     <tr>
-      <th>64</th>
-      <td>2025-12-19</td>
-      <td>Buy to Open</td>
-      <td>VIX 02/18/2026 22.00 C</td>
-      <td>10</td>
-      <td>1.69</td>
-      <td>9.31</td>
-      <td>1699.31</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>2026-02-18</td>
-      <td>22.00</td>
+      <th>50</th>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.98</td>
+      <td>0.94</td>
+      <td>0.88</td>
+      <td>0.76</td>
+      <td>0.67</td>
+      <td>0.48</td>
+      <td>0.43</td>
+      <td>0.42</td>
+      <td>0.40</td>
+      <td>0.31</td>
+      <td>0.26</td>
+      <td>0.22</td>
     </tr>
     <tr>
-      <th>65</th>
-      <td>2026-01-20</td>
-      <td>Sell to Close</td>
-      <td>VIX 02/18/2026 22.00 C</td>
-      <td>10</td>
-      <td>1.74</td>
-      <td>9.31</td>
-      <td>1730.69</td>
-      <td>NaN</td>
-      <td>NaN</td>
-      <td>2026-02-18</td>
-      <td>22.00</td>
-    </tr>
-  </tbody>
-</table>
-<p>66 rows × 11 columns</p>
-</div>
-
-
-
-
-```python
-vix_transactions_no_exp = vix_transactions.drop(columns=['Exp_Date', 'Strike_Price'])
-vix_transactions_no_exp
-```
-
-
-
-
-<div>
-<style scoped>
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-  <thead>
-    <tr style="text-align: right;">
-      <th></th>
-      <th>Trade_Date</th>
-      <th>Action</th>
-      <th>Symbol</th>
-      <th>Quantity</th>
-      <th>Price</th>
-      <th>Fees &amp; Comm</th>
-      <th>Amount</th>
-      <th>Approx_VIX_Level</th>
-      <th>Comments</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th>0</th>
-      <td>2024-08-05</td>
-      <td>Buy to Open</td>
-      <td>VIX 09/18/2024 34.00 P</td>
-      <td>1</td>
-      <td>10.95</td>
-      <td>1.08</td>
-      <td>1096.08</td>
-      <td>34.33</td>
-      <td>NaN</td>
+      <th>55</th>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.98</td>
+      <td>0.94</td>
+      <td>0.88</td>
+      <td>0.78</td>
+      <td>0.71</td>
+      <td>0.51</td>
+      <td>0.46</td>
+      <td>0.43</td>
+      <td>0.41</td>
+      <td>0.33</td>
+      <td>0.28</td>
+      <td>0.25</td>
     </tr>
     <tr>
-      <th>1</th>
-      <td>2024-08-21</td>
-      <td>Sell to Close</td>
-      <td>VIX 09/18/2024 34.00 P</td>
-      <td>1</td>
-      <td>17.95</td>
-      <td>1.08</td>
-      <td>1793.92</td>
-      <td>16.50</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>2</th>
-      <td>2024-08-05</td>
-      <td>Buy to Open</td>
-      <td>VIX 10/16/2024 40.00 P</td>
-      <td>1</td>
-      <td>16.35</td>
-      <td>1.08</td>
-      <td>1636.08</td>
-      <td>42.71</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>3</th>
-      <td>2024-09-18</td>
-      <td>Sell to Close</td>
-      <td>VIX 10/16/2024 40.00 P</td>
-      <td>1</td>
-      <td>21.54</td>
-      <td>1.08</td>
-      <td>2152.92</td>
-      <td>18.85</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>4</th>
-      <td>2024-08-07</td>
-      <td>Buy to Open</td>
-      <td>VIX 11/20/2024 25.00 P</td>
-      <td>2</td>
-      <td>5.90</td>
-      <td>2.16</td>
-      <td>1182.16</td>
-      <td>27.11</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>...</th>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-      <td>...</td>
-    </tr>
-    <tr>
-      <th>61</th>
-      <td>2025-10-08</td>
-      <td>Sell to Close</td>
-      <td>VIX 11/19/2025 21.00 C</td>
-      <td>10</td>
-      <td>1.83</td>
-      <td>9.31</td>
-      <td>1820.69</td>
-      <td>NaN</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>62</th>
-      <td>2025-09-11</td>
-      <td>Buy to Open</td>
-      <td>VIX 12/17/2025 17.00 C</td>
-      <td>10</td>
-      <td>3.90</td>
-      <td>10.81</td>
-      <td>3910.81</td>
-      <td>NaN</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>63</th>
-      <td>2025-10-10</td>
-      <td>Sell to Close</td>
-      <td>VIX 12/17/2025 17.00 C</td>
-      <td>10</td>
-      <td>4.60</td>
-      <td>10.81</td>
-      <td>4589.19</td>
-      <td>NaN</td>
-      <td>NaN</td>
-    </tr>
-    <tr>
-      <th>64</th>
-      <td>2025-12-19</td>
-      <td>Buy to Open</td>
-      <td>VIX 02/18/2026 22.00 C</td>
-      <td>10</td>
-      <td>1.69</td>
-      <td>9.31</td>
-      <td>1699.31</td>
-      <td>NaN</td>
-      <td>NaN</td>
+      <th>60</th>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.99</td>
+      <td>0.94</td>
+      <td>0.89</td>
+      <td>0.79</td>
+      <td>0.74</td>
+      <td>0.53</td>
+      <td>0.48</td>
+      <td>0.47</td>
+      <td>0.43</td>
+      <td>0.35</td>
+      <td>0.31</td>
+      <td>0.28</td>
     </tr>
     <tr>
       <th>65</th>
-      <td>2026-01-20</td>
-      <td>Sell to Close</td>
-      <td>VIX 02/18/2026 22.00 C</td>
-      <td>10</td>
-      <td>1.74</td>
-      <td>9.31</td>
-      <td>1730.69</td>
-      <td>NaN</td>
-      <td>NaN</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.99</td>
+      <td>0.95</td>
+      <td>0.90</td>
+      <td>0.80</td>
+      <td>0.75</td>
+      <td>0.53</td>
+      <td>0.48</td>
+      <td>0.48</td>
+      <td>0.46</td>
+      <td>0.37</td>
+      <td>0.33</td>
+      <td>0.29</td>
+    </tr>
+    <tr>
+      <th>70</th>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>1.00</td>
+      <td>0.99</td>
+      <td>0.96</td>
+      <td>0.91</td>
+      <td>0.80</td>
+      <td>0.78</td>
+      <td>0.55</td>
+      <td>0.50</td>
+      <td>0.48</td>
+      <td>0.46</td>
+      <td>0.37</td>
+      <td>0.33</td>
+      <td>0.30</td>
     </tr>
   </tbody>
 </table>
-<p>66 rows × 9 columns</p>
 </div>
 
 
+## References
 
-
-```python
-# Copy this <!-- INSERT_10_Trades_Executed_HERE --> to index_temp.md
-export_track_md_deps(dep_file=dep_file, md_filename="10_Trades_Executed.md", content=vix_transactions_no_exp.to_markdown(index=False, floatfmt=".2f"))
-```
-
-    ✅ Exported and tracked: 10_Trades_Executed.md
-
-
-#### Volatility In August 2024
-
-
-```python
-# Variables to be modifed
-esd = "2024-09-18" # Expiration Start Date
-eed = "2024-12-18" # Expiration End Date
-tsd = "2024-08-05" # Trade Start Date
-ted = "2024-11-27" # Trade End Date
-index_number = "11"
-x_tick_spacing = 10
-y_tick_spacing = 5
-
-############################################
-## Do not modify the code below this line ##
-############################################
-
-trades, closed_pos, open_pos, per_pnl, pnl, tot_opened_pos_mkt_val, tot_closed_pos_mkt_val = calc_vix_trade_pnl(
-    transaction_df=vix_transactions,
-    exp_start_date=esd,
-    exp_end_date=eed,
-    trade_start_date=tsd,
-    trade_end_date=ted,
-)
-
-# Convert to datetime objects
-tsd_dt = datetime.strptime(tsd, "%Y-%m-%d")
-ted_dt = datetime.strptime(ted, "%Y-%m-%d")
-
-# Adjust the plot start and end dates
-plot_start = tsd_dt - timedelta(days=10)
-plot_end = ted_dt + timedelta(days=10)
-
-plot_vix_with_trades(
-    vix_price_df=vix,
-    trades_df=trades,
-    plot_start_date=plot_start.strftime("%Y-%m-%d"),
-    plot_end_date=plot_end.strftime("%Y-%m-%d"),
-    x_tick_spacing=x_tick_spacing,
-    y_tick_spacing=y_tick_spacing,
-    index_number=index_number,
-    export_plot=True,
-)
-
-print(f"<!-- INSERT_{index_number}_Closed_Positions_HERE -->")
-print(f"<!-- INSERT_{index_number}_Open_Positions_HERE -->")
-print(f"<!-- INSERT_{index_number}_Total_Opened_Position_Market_Value_HERE -->")
-print(f"<!-- INSERT_{index_number}_Total_Closed_Position_Market_Value_HERE -->")
-print(f"<!-- INSERT_{index_number}_PnL_HERE -->")
-print(f"<!-- INSERT_{index_number}_Percent_PnL_HERE -->")
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Closed_Positions.md", content=closed_pos.to_markdown(index=False, floatfmt=".2f"))
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Open_Positions.md", content=open_pos.to_markdown(index=False, floatfmt=".2f"))
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Total_Opened_Position_Market_Value.txt", content=tot_opened_pos_mkt_val)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Total_Closed_Position_Market_Value.txt", content=tot_closed_pos_mkt_val)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_PnL.txt", content=pnl)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Percent_PnL.txt", content=per_pnl)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_155_0.png)
-    
-
-
-    <!-- INSERT_11_Closed_Positions_HERE -->
-    <!-- INSERT_11_Open_Positions_HERE -->
-    <!-- INSERT_11_Total_Opened_Position_Market_Value_HERE -->
-    <!-- INSERT_11_Total_Closed_Position_Market_Value_HERE -->
-    <!-- INSERT_11_PnL_HERE -->
-    <!-- INSERT_11_Percent_PnL_HERE -->
-    ✅ Exported and tracked: 11_Closed_Positions.md
-    ✅ Exported and tracked: 11_Open_Positions.md
-    ✅ Exported and tracked: 11_Total_Opened_Position_Market_Value.txt
-    ✅ Exported and tracked: 11_Total_Closed_Position_Market_Value.txt
-    ✅ Exported and tracked: 11_PnL.txt
-    ✅ Exported and tracked: 11_Percent_PnL.txt
-
-
-#### Volatility In March 2025
-
-
-```python
-# Variables to be modifed
-esd = "2025-04-16" # Expiration Start Date
-eed = "2025-04-16" # Expiration End Date
-tsd = "2025-03-04" # Trade Start Date
-ted = "2025-03-24" # Trade End Date
-index_number = "12"
-x_tick_spacing = 2
-y_tick_spacing = 2
-
-############################################
-## Do not modify the code below this line ##
-############################################
-
-trades, closed_pos, open_pos, per_pnl, pnl, tot_opened_pos_mkt_val, tot_closed_pos_mkt_val = calc_vix_trade_pnl(
-    transaction_df=vix_transactions,
-    exp_start_date=esd,
-    exp_end_date=eed,
-    trade_start_date=tsd,
-    trade_end_date=ted,
-)
-
-# Convert to datetime objects
-tsd_dt = datetime.strptime(tsd, "%Y-%m-%d")
-ted_dt = datetime.strptime(ted, "%Y-%m-%d")
-
-# Adjust the plot start and end dates
-plot_start = tsd_dt - timedelta(days=10)
-plot_end = ted_dt + timedelta(days=10)
-
-plot_vix_with_trades(
-    vix_price_df=vix,
-    trades_df=trades,
-    plot_start_date=plot_start.strftime("%Y-%m-%d"),
-    plot_end_date=plot_end.strftime("%Y-%m-%d"),
-    x_tick_spacing=x_tick_spacing,
-    y_tick_spacing=y_tick_spacing,
-    index_number=index_number,
-    export_plot=True,
-)
-
-print(f"<!-- INSERT_{index_number}_Closed_Positions_HERE -->")
-print(f"<!-- INSERT_{index_number}_Open_Positions_HERE -->")
-print(f"<!-- INSERT_{index_number}_Total_Opened_Position_Market_Value_HERE -->")
-print(f"<!-- INSERT_{index_number}_Total_Closed_Position_Market_Value_HERE -->")
-print(f"<!-- INSERT_{index_number}_PnL_HERE -->")
-print(f"<!-- INSERT_{index_number}_Percent_PnL_HERE -->")
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Closed_Positions.md", content=closed_pos.to_markdown(index=False, floatfmt=".2f"))
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Open_Positions.md", content=open_pos.to_markdown(index=False, floatfmt=".2f"))
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Total_Opened_Position_Market_Value.txt", content=tot_opened_pos_mkt_val)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Total_Closed_Position_Market_Value.txt", content=tot_closed_pos_mkt_val)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_PnL.txt", content=pnl)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Percent_PnL.txt", content=per_pnl)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_157_0.png)
-    
-
-
-    <!-- INSERT_12_Closed_Positions_HERE -->
-    <!-- INSERT_12_Open_Positions_HERE -->
-    <!-- INSERT_12_Total_Opened_Position_Market_Value_HERE -->
-    <!-- INSERT_12_Total_Closed_Position_Market_Value_HERE -->
-    <!-- INSERT_12_PnL_HERE -->
-    <!-- INSERT_12_Percent_PnL_HERE -->
-    ✅ Exported and tracked: 12_Closed_Positions.md
-    ✅ Exported and tracked: 12_Open_Positions.md
-    ✅ Exported and tracked: 12_Total_Opened_Position_Market_Value.txt
-    ✅ Exported and tracked: 12_Total_Closed_Position_Market_Value.txt
-    ✅ Exported and tracked: 12_PnL.txt
-    ✅ Exported and tracked: 12_Percent_PnL.txt
-
-
-#### Volatility In April 2025
-
-
-```python
-# Variables to be modifed
-esd = "2025-05-21" # Expiration Start Date
-eed = "2025-08-20" # Expiration End Date
-tsd = "2025-03-10" # Trade Start Date
-ted = "2025-05-13" # Trade End Date
-index_number = "13"
-x_tick_spacing = 5
-y_tick_spacing = 5
-
-############################################
-## Do not modify the code below this line ##
-############################################
-
-trades, closed_pos, open_pos, per_pnl, pnl, tot_opened_pos_mkt_val, tot_closed_pos_mkt_val = calc_vix_trade_pnl(
-    transaction_df=vix_transactions,
-    exp_start_date=esd,
-    exp_end_date=eed,
-    trade_start_date=tsd,
-    trade_end_date=ted,
-)
-
-# Convert to datetime objects
-tsd_dt = datetime.strptime(tsd, "%Y-%m-%d")
-ted_dt = datetime.strptime(ted, "%Y-%m-%d")
-
-# Adjust the plot start and end dates
-plot_start = tsd_dt - timedelta(days=10)
-plot_end = ted_dt + timedelta(days=10)
-
-plot_vix_with_trades(
-    vix_price_df=vix,
-    trades_df=trades,
-    plot_start_date=plot_start.strftime("%Y-%m-%d"),
-    plot_end_date=plot_end.strftime("%Y-%m-%d"),
-    x_tick_spacing=x_tick_spacing,
-    y_tick_spacing=y_tick_spacing,
-    index_number=index_number,
-    export_plot=True,
-)
-
-print(f"<!-- INSERT_{index_number}_Closed_Positions_HERE -->")
-print(f"<!-- INSERT_{index_number}_Open_Positions_HERE -->")
-print(f"<!-- INSERT_{index_number}_Total_Opened_Position_Market_Value_HERE -->")
-print(f"<!-- INSERT_{index_number}_Total_Closed_Position_Market_Value_HERE -->")
-print(f"<!-- INSERT_{index_number}_PnL_HERE -->")
-print(f"<!-- INSERT_{index_number}_Percent_PnL_HERE -->")
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Closed_Positions.md", content=closed_pos.to_markdown(index=False, floatfmt=".2f"))
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Open_Positions.md", content=open_pos.to_markdown(index=False, floatfmt=".2f"))
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Total_Opened_Position_Market_Value.txt", content=tot_opened_pos_mkt_val)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Total_Closed_Position_Market_Value.txt", content=tot_closed_pos_mkt_val)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_PnL.txt", content=pnl)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Percent_PnL.txt", content=per_pnl)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_159_0.png)
-    
-
-
-    <!-- INSERT_13_Closed_Positions_HERE -->
-    <!-- INSERT_13_Open_Positions_HERE -->
-    <!-- INSERT_13_Total_Opened_Position_Market_Value_HERE -->
-    <!-- INSERT_13_Total_Closed_Position_Market_Value_HERE -->
-    <!-- INSERT_13_PnL_HERE -->
-    <!-- INSERT_13_Percent_PnL_HERE -->
-    ✅ Exported and tracked: 13_Closed_Positions.md
-    ✅ Exported and tracked: 13_Open_Positions.md
-    ✅ Exported and tracked: 13_Total_Opened_Position_Market_Value.txt
-    ✅ Exported and tracked: 13_Total_Closed_Position_Market_Value.txt
-    ✅ Exported and tracked: 13_PnL.txt
-    ✅ Exported and tracked: 13_Percent_PnL.txt
-
-
-#### Low Volatility In June, July, August, September, October, November 2025
-
-
-```python
-# Variables to be modifed
-esd = "2025-09-17" # Expiration Start Date
-eed = "2025-12-31" # Expiration End Date
-tsd = "2025-06-26" # Trade Start Date
-ted = "2025-12-31"  # Trade End Date
-index_number = "14"
-x_tick_spacing = 5
-y_tick_spacing = 1
-
-############################################
-## Do not modify the code below this line ##
-############################################
-
-trades, closed_pos, open_pos, per_pnl, pnl, tot_opened_pos_mkt_val, tot_closed_pos_mkt_val = calc_vix_trade_pnl(
-    transaction_df=vix_transactions,
-    exp_start_date=esd,
-    exp_end_date=eed,
-    trade_start_date=tsd,
-    trade_end_date=ted,
-)
-
-# Convert to datetime objects
-tsd_dt = datetime.strptime(tsd, "%Y-%m-%d")
-ted_dt = datetime.strptime(ted, "%Y-%m-%d")
-
-# Adjust the plot start and end dates
-plot_start = tsd_dt - timedelta(days=10)
-plot_end = ted_dt + timedelta(days=10)
-
-plot_vix_with_trades(
-    vix_price_df=vix,
-    trades_df=trades,
-    plot_start_date=plot_start.strftime("%Y-%m-%d"),
-    plot_end_date=plot_end.strftime("%Y-%m-%d"),
-    x_tick_spacing=x_tick_spacing,
-    y_tick_spacing=y_tick_spacing,
-    index_number=index_number,
-    export_plot=True,
-)
-
-print(f"<!-- INSERT_{index_number}_Closed_Positions_HERE -->")
-print(f"<!-- INSERT_{index_number}_Open_Positions_HERE -->")
-print(f"<!-- INSERT_{index_number}_Total_Opened_Position_Market_Value_HERE -->")
-print(f"<!-- INSERT_{index_number}_Total_Closed_Position_Market_Value_HERE -->")
-print(f"<!-- INSERT_{index_number}_PnL_HERE -->")
-print(f"<!-- INSERT_{index_number}_Percent_PnL_HERE -->")
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Closed_Positions.md", content=closed_pos.to_markdown(index=False, floatfmt=".2f"))
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Open_Positions.md", content=open_pos.to_markdown(index=False, floatfmt=".2f"))
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Total_Opened_Position_Market_Value.txt", content=tot_opened_pos_mkt_val)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Total_Closed_Position_Market_Value.txt", content=tot_closed_pos_mkt_val)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_PnL.txt", content=pnl)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Percent_PnL.txt", content=per_pnl)
-```
-
-
-    
-![png](investigating-a-vix-trading-signal-part-1-vix-and-vvix_files/investigating-a-vix-trading-signal-part-1-vix-and-vvix_161_0.png)
-    
-
-
-    <!-- INSERT_14_Closed_Positions_HERE -->
-    <!-- INSERT_14_Open_Positions_HERE -->
-    <!-- INSERT_14_Total_Opened_Position_Market_Value_HERE -->
-    <!-- INSERT_14_Total_Closed_Position_Market_Value_HERE -->
-    <!-- INSERT_14_PnL_HERE -->
-    <!-- INSERT_14_Percent_PnL_HERE -->
-    ✅ Exported and tracked: 14_Closed_Positions.md
-    ✅ Exported and tracked: 14_Open_Positions.md
-    ✅ Exported and tracked: 14_Total_Opened_Position_Market_Value.txt
-    ✅ Exported and tracked: 14_Total_Closed_Position_Market_Value.txt
-    ✅ Exported and tracked: 14_PnL.txt
-    ✅ Exported and tracked: 14_Percent_PnL.txt
-
-
-#### Complete Trade History
-
-
-```python
-# Variables to be modifed
-esd = None
-eed = None
-tsd = None
-ted = None
-index_number = "99"
-
-############################################
-## Do not modify the code below this line ##
-############################################
-
-trades, closed_pos, open_pos, per_pnl, pnl, tot_opened_pos_mkt_val, tot_closed_pos_mkt_val = calc_vix_trade_pnl(
-    transaction_df=vix_transactions,
-    exp_start_date=esd,
-    exp_end_date=eed,
-    trade_start_date=tsd,
-    trade_end_date=ted,
-)
-
-print(f"<!-- INSERT_{index_number}_Closed_Positions_HERE -->")
-print(f"<!-- INSERT_{index_number}_Open_Positions_HERE -->")
-print(f"<!-- INSERT_{index_number}_Total_Opened_Position_Market_Value_HERE -->")
-print(f"<!-- INSERT_{index_number}_Total_Closed_Position_Market_Value_HERE -->")
-print(f"<!-- INSERT_{index_number}_PnL_HERE -->")
-print(f"<!-- INSERT_{index_number}_Percent_PnL_HERE -->")
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Closed_Positions.md", content=closed_pos.to_markdown(index=False, floatfmt=".2f"))
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Open_Positions.md", content=open_pos.to_markdown(index=False, floatfmt=".2f"))
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Total_Opened_Position_Market_Value.txt", content=tot_opened_pos_mkt_val)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Total_Closed_Position_Market_Value.txt", content=tot_closed_pos_mkt_val)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_PnL.txt", content=pnl)
-export_track_md_deps(dep_file=dep_file, md_filename=f"{index_number}_Percent_PnL.txt", content=per_pnl)
-```
-
-    <!-- INSERT_99_Closed_Positions_HERE -->
-    <!-- INSERT_99_Open_Positions_HERE -->
-    <!-- INSERT_99_Total_Opened_Position_Market_Value_HERE -->
-    <!-- INSERT_99_Total_Closed_Position_Market_Value_HERE -->
-    <!-- INSERT_99_PnL_HERE -->
-    <!-- INSERT_99_Percent_PnL_HERE -->
-    ✅ Exported and tracked: 99_Closed_Positions.md
-    ✅ Exported and tracked: 99_Open_Positions.md
-    ✅ Exported and tracked: 99_Total_Opened_Position_Market_Value.txt
-    ✅ Exported and tracked: 99_Total_Closed_Position_Market_Value.txt
-    ✅ Exported and tracked: 99_PnL.txt
-    ✅ Exported and tracked: 99_Percent_PnL.txt
-
+1. https://www.cboe.com/tradable_products/vix/
+2. https://github.com/ranaroussi/yfinance
