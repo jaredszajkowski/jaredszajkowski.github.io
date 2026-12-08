@@ -18,3 +18,11 @@
 [tableOfContents]
   startLevel = 2
   endLevel = 4
+
+# Pass LaTeX through untouched so Markdown doesn't mangle it (e.g. `_..._` → <em>)
+# before KaTeX's auto-render sees it. Delimiters match themes/congo/layouts/_partials/vendor.html.
+[goldmark.extensions.passthrough]
+  enable = true
+  [goldmark.extensions.passthrough.delimiters]
+    block = [['\[', '\]'], ['$$', '$$']]
+    inline = [['\(', '\)']]
