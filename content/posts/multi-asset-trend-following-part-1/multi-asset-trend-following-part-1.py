@@ -80,15 +80,15 @@ table_number = count(1)
 # ### Signal Construction
 
 # %% [markdown]
-# For each fund *i* we calculate a set of *M* moving averages of the adjusted close, one for each lookback duration in our array. The averages are computed on month end closes, so a lookback of 10 means the average of the last ten month end prices. The averages can be exponential or simple, set by the `ma_type` argument; we use simple here, since it provides a uniform response to each lookback, rather than reacting faster recent changes in price. For each fund, the signal collects the binary votes for each lookback, counting a 1 if the price is above it, or zero if below. The fraction of votes in favor is the fund's signal strength, a number between zero and one, which we refer to as the "trend strength indicator":
+# For each fund $i$ we calculate a set of $M$ moving averages of the adjusted close, one for each lookback duration in our array. The averages are computed on month end closes, so a lookback of 10 means the average of the last ten month end prices. The averages can be exponential or simple, set by the `ma_type` argument; we use simple here, since it provides a uniform response to each lookback, rather than reacting faster recent changes in price. For each fund, the signal collects the binary votes for each lookback, counting a 1 if the price is above it, or zero if below. The fraction of votes in favor is the fund's signal strength, a number between zero and one, which we refer to as the "trend strength indicator":
 #
 # $$ s_{i,t} = \frac{1}{M} \sum_{j=1}^{M} \mathbb{1}\left[ P_{i,t} > \text{SMA}_{j}\left(P_{i}\right)_{t} \right] $$
 #
-# Signal strength is then divided by *N_t*, the number of funds with price data available at time *t*, to give the target portfolio weight:
+# Signal strength is then divided by $N_t$, the number of funds with price data available at time $t$, to give the target portfolio weight:
 #
 # $$ w_{i,t} = \frac{s_{i,t}}{N_t} $$
 #
-# This normalization means a single fund can never take more than *1/N_t* of the portfolio, and the weights across all funds sum to at most one. The balance of the portfolio that the model does not allocate is held as cash.
+# This normalization means a single fund can never take more than $1/N_t$ of the portfolio, and the weights across all funds sum to at most one. The balance of the portfolio that the model does not allocate is held as cash.
 
 # %% [markdown]
 # ### Signal Timing
