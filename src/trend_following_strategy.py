@@ -65,6 +65,15 @@ class TrendFollowingStrategy:
         If True, ``run()`` exports the backtest to Excel and Pickle and
         ``report_plots()`` saves each chart as a PNG, all into the current
         working directory. Defaults to True.
+    staggered_inception : bool, optional
+        If False, the backtest starts once every fund's signal is warmed up, so
+        the latest fund to launch sets the start date. If True, it starts once
+        the earliest fund's signal is warmed up, and each later fund folds in
+        when its own signal is ready: the allocation is split across the funds
+        with a ready signal, so the 1/N ceiling steps down as funds join. The
+        equal weight buy and hold benchmark rebalances once to equal weight on
+        each of those dates, and each fund's own buy and hold starts on its
+        fold in date. Defaults to False.
 
     Examples:
     ---------
@@ -119,6 +128,7 @@ class TrendFollowingStrategy:
         data_dir: Path | str | None = None,
         pull_data: bool = True,
         export: bool = True,
+        staggered_inception: bool = False,
     ):
         if not fund_list:
             raise ValueError("❌ fund_list must contain at least one fund.")
@@ -144,6 +154,12 @@ class TrendFollowingStrategy:
                 "❌ ma_list must contain at least one moving average span."
             )
 
+        if not isinstance(staggered_inception, bool):
+            raise TypeError(
+                f"❌ staggered_inception must be True or False, got "
+                f"{staggered_inception!r}."
+            )
+
         # Sort the funds, carrying each weight along with its fund
         pairs = sorted(zip(fund_list, fund_weights))
         self.fund_list = [fund for fund, _ in pairs]
@@ -158,6 +174,7 @@ class TrendFollowingStrategy:
         self.trans_cost_pct = trans_cost_pct
         self.leverage = leverage
         self.borrow_spread = borrow_spread
+        self.staggered_inception = staggered_inception
         self.label = label if label is not None else self.plan_name
         self.pull_data = pull_data
         self.export = export
@@ -182,7 +199,10 @@ class TrendFollowingStrategy:
     @property
     def plan_name(self) -> str:
         """Prefix for every exported file, so portfolios never overwrite each other."""
-        return "_".join(self.fund_list)
+        name = "_".join(self.fund_list)
+        if self.staggered_inception:
+            name += "_Staggered"
+        return name
 
     # ------------------------------------------------------------------
     # Pipeline
@@ -258,10 +278,16 @@ class TrendFollowingStrategy:
         )
         last_inception = max(first_valid.values())
 
+        # With staggered inception, the earliest fund sets the warm-up instead and
+        # later funds fold in as their own signals become ready
+        warmup_from = (
+            min(first_valid.values()) if self.staggered_inception else last_inception
+        )
+
         self._fund_data = fund_data
         self.month_end_data = month_end_data
         self.inception = inception
-        self.warmup_index = month_end_data.index[month_end_data.index >= last_inception]
+        self.warmup_index = month_end_data.index[month_end_data.index >= warmup_from]
 
         return fund_data
 
@@ -321,8 +347,42 @@ class TrendFollowingStrategy:
             fund_weights=self.fund_weights,
         )
 
+        if self.staggered_inception:
+            signals = self._renormalize_to_ready(signals)
+
         signals_daily = signals.reindex(fund_data.index, method="ffill")
         return signals, signals_daily
+
+    def _ready_funds(self, signals: pd.DataFrame) -> pd.DataFrame:
+        """Boolean frame, one column per fund: True where its signal is warmed up."""
+        ready = signals[[f"{fund}_Signal_Strength" for fund in self.fund_list]].notna()
+        ready.columns = self.fund_list
+        return ready
+
+    def _renormalize_to_ready(self, signals: pd.DataFrame) -> pd.DataFrame:
+        """
+        Split the allocation across funds with a ready signal, not a price.
+
+        ``create_ma_trend_signals`` normalizes over every fund with a price, so a
+        newly listed fund would hold its share in cash until its averages fill.
+        Normalizing over ready funds instead folds it in only once it can trade.
+        """
+        signals = signals.copy()
+        weights = pd.Series(self.fund_weights, index=self.fund_list)
+        ready = self._ready_funds(signals)
+        active_weight = ready.mul(weights, axis=1).sum(axis=1)
+        active_weight = active_weight.where(active_weight > 0)
+
+        for fund in self.fund_list:
+            signals[f"{fund}_Target_Weight"] = (
+                signals[f"{fund}_Signal_Strength"] * weights[fund] / active_weight
+            ).fillna(0)
+
+        signals["Total_Target_Weight"] = signals[
+            [f"{fund}_Target_Weight" for fund in self.fund_list]
+        ].sum(axis=1)
+        signals["Cash_Weight"] = 1 - signals["Total_Target_Weight"]
+        return signals
 
     def backtest(
         self,
@@ -374,14 +434,66 @@ class TrendFollowingStrategy:
             output_confirmation=False,
         )
 
+    def _staggered_benchmarks(
+        self, index: pd.DatetimeIndex, signals_daily: pd.DataFrame
+    ) -> pd.DataFrame:
+        """
+        Buy and hold benchmarks for a portfolio whose funds fold in over time.
+
+        Each fund's own buy and hold starts at ``starting_cash`` on its fold in
+        date. The equal weight basket is bought across the funds ready on the
+        first day, held, and rebalanced once to equal weight on each date a new
+        fund folds in.
+        """
+        ready = self._ready_funds(signals_daily).loc[index]
+        prices = pd.DataFrame(
+            {
+                fund: self.fund_data.loc[index, f"{fund}_Adj_Close"]
+                for fund in self.fund_list
+            }
+        )
+
+        benchmarks = pd.DataFrame(index=index)
+        for fund in self.fund_list:
+            if not ready[fund].any():
+                benchmarks[f"{fund} Buy & Hold"] = float("nan")
+                continue
+            start = ready[fund].idxmax()
+            fund_prices = prices.loc[start:, fund]
+            benchmarks[f"{fund} Buy & Hold"] = (
+                self.starting_cash * fund_prices / fund_prices.iloc[0]
+            )
+
+        # Rows where the set of ready funds changes, plus the first row
+        changes = ready.ne(ready.shift()).any(axis=1)
+        changes.iloc[0] = True
+        fold_in_dates = index[changes]
+
+        equal_weight = pd.Series(float("nan"), index=index)
+        value = float(self.starting_cash)
+        for i, start in enumerate(fold_in_dates):
+            end = fold_in_dates[i + 1] if i + 1 < len(fold_in_dates) else None
+            funds = [fund for fund in self.fund_list if ready.loc[start, fund]]
+            segment = prices.loc[start:end, funds]
+            if end is not None:
+                segment = segment.iloc[:-1]
+            # Buy equal dollar amounts of each ready fund, then hold
+            shares = (value / len(funds)) / prices.loc[start, funds]
+            equal_weight.loc[segment.index] = segment.mul(shares, axis=1).sum(axis=1)
+            if end is not None:
+                # Value the basket at the next fold in date's close before rebalancing
+                value = float((prices.loc[end, funds] * shares).sum())
+        benchmarks["Equal Weight Buy & Hold"] = equal_weight
+        return benchmarks
+
     def run(self) -> "TrendFollowingStrategy":
         """
         Run the full pipeline and store the results as attributes.
 
         Sets ``fund_data``, ``month_end_data``, ``inception``, ``start_date``,
         ``signals``, ``signals_daily``, ``signal_strength``, ``strat``,
-        ``comparison``, ``sum_stats``, ``exposure``, ``total_exposure``, and
-        ``drawdown``.
+        ``comparison``, ``sum_stats``, ``exposure``, ``total_exposure``,
+        ``drawdown``, and ``max_drawdown``.
         Returns ``self`` so construction and running can be chained.
         """
         # Reuse data already loaded by an explicit load_data() call rather than
@@ -405,33 +517,38 @@ class TrendFollowingStrategy:
         comparison = pd.DataFrame(index=strat.index)
         comparison["Trend Model"] = strat["Total_Value"]
 
-        equal_weight = pd.DataFrame(index=strat.index)
-        for fund in self.fund_list:
-            prices = self.fund_data.loc[strat.index, f"{fund}_Adj_Close"]
-            # Operation order matches the posts exactly; regrouping changes the
-            # float rounding enough to move tied drawdown trough dates
-            comparison[f"{fund} Buy & Hold"] = (
-                self.starting_cash * prices / prices.iloc[0]
-            )
-            equal_weight[fund] = (
-                (self.starting_cash / len(self.fund_list)) * prices / prices.iloc[0]
-            )
-        comparison["Equal Weight Buy & Hold"] = equal_weight.sum(axis=1)
+        if self.staggered_inception:
+            benchmarks = self._staggered_benchmarks(strat.index, signals_daily)
+            for col in benchmarks.columns:
+                comparison[col] = benchmarks[col]
+        else:
+            equal_weight = pd.DataFrame(index=strat.index)
+            for fund in self.fund_list:
+                prices = self.fund_data.loc[strat.index, f"{fund}_Adj_Close"]
+                # Operation order matches the posts exactly; regrouping changes
+                # the float rounding enough to move tied drawdown trough dates
+                comparison[f"{fund} Buy & Hold"] = (
+                    self.starting_cash * prices / prices.iloc[0]
+                )
+                equal_weight[fund] = (
+                    (self.starting_cash / len(self.fund_list)) * prices / prices.iloc[0]
+                )
+            comparison["Equal Weight Buy & Hold"] = equal_weight.sum(axis=1)
 
-        # Summary statistics, one row per series
-        returns_comparison = comparison.pct_change().dropna()
+        # Summary statistics, one row per series. Returns are taken per column so
+        # a fund that folds in late does not truncate every other series.
         sum_stats = pd.concat(
             [
                 summary_stats(
                     fund_list=[col],
-                    df=returns_comparison[[col]],
+                    df=comparison[[col]].pct_change().dropna(),
                     period="Daily",
                     use_calendar_days=False,
                     excel_export=False,
                     pickle_export=False,
                     output_confirmation=False,
                 )
-                for col in returns_comparison.columns
+                for col in comparison.columns
             ]
         )
 
@@ -454,6 +571,11 @@ class TrendFollowingStrategy:
             }
         )
 
+        # Drawdown from the running peak, and the worst drawdown experienced to
+        # date (its running minimum), as in the TLETF post's maximum DDD figures
+        drawdown = comparison / comparison.cummax() - 1
+        max_drawdown = drawdown.cummin()
+
         self._results.update(
             {
                 "signal_strength": signal_strength[start_date:],
@@ -462,7 +584,8 @@ class TrendFollowingStrategy:
                 "sum_stats": sum_stats,
                 "exposure": exposure,
                 "total_exposure": total_exposure,
-                "drawdown": comparison / comparison.cummax() - 1,
+                "drawdown": drawdown,
+                "max_drawdown": max_drawdown,
             }
         )
 
@@ -501,6 +624,7 @@ class TrendFollowingStrategy:
         "exposure",
         "total_exposure",
         "drawdown",
+        "max_drawdown",
     )
 
     def to_dict(self) -> dict:
@@ -551,8 +675,24 @@ class TrendFollowingStrategy:
             f"Total transaction costs: "
             f"${strat['Cum_Total_Transaction_Costs'].iloc[-1]:,.2f}"
         )
+        # Cash_Interest is signed: positive on a cash balance, negative on borrowing
+        interest = strat["Cash_Interest"]
         print(
-            f"Total cash interest earned: ${strat['Cum_Cash_Interest'].iloc[-1]:,.2f}"
+            f"Average percentage invested: "
+            f"{strat['Total_AA_%_Invested'].mean():.1%}"
+        )
+        print(
+            f"Total interest earned on cash balance: "
+            f"${interest[interest > 0].sum():,.2f}"
+        )
+        print(
+            f"Total interest paid on borrowing: ${-interest[interest < 0].sum():,.2f}"
+        )
+        print(f"Net interest: ${interest.sum():,.2f}")
+        borrowing = strat["Borrowing"]
+        print(
+            f"Days spent borrowing: {borrowing.sum():,} of {len(borrowing):,} "
+            f"trading days ({borrowing.mean():.1%})"
         )
         print(f"Final portfolio value: ${strat['Total_Value'].iloc[-1]:,.2f}")
 
@@ -572,8 +712,8 @@ class TrendFollowingStrategy:
         figure_number: Iterator[int] | None = None,
     ) -> None:
         """
-        Draw the signal strength, portfolio value, drawdown, exposure by fund, and
-        total exposure charts.
+        Draw the signal strength, portfolio value, drawdown, maximum drawdown,
+        exposure by fund, and total exposure charts.
 
         ``figure_number`` is the post wide ``itertools.count`` used to number
         figures; if omitted the titles are unnumbered.
@@ -619,7 +759,7 @@ class TrendFollowingStrategy:
             y_format_decimal_places=0,
             y_tick_spacing="Auto",
             y_min=0,
-            emphasis_columns="Trend Model",
+            emphasis_columns=["Trend Model", "Equal Weight Buy & Hold"],
             **common,
         )
 
@@ -630,7 +770,19 @@ class TrendFollowingStrategy:
             y_format="Percentage",
             y_format_decimal_places=0,
             y_tick_spacing=0.1,
-            emphasis_columns="Trend Model",
+            emphasis_columns=["Trend Model", "Equal Weight Buy & Hold"],
+            y_max=0,
+            **common,
+        )
+
+        plot_time_series(
+            df=self.max_drawdown,
+            title=title("Maximum Drawdown To Date, Trend Model vs Buy & Hold"),
+            y_label="Drawdown",
+            y_format="Percentage",
+            y_format_decimal_places=0,
+            y_tick_spacing=0.1,
+            emphasis_columns=["Trend Model", "Equal Weight Buy & Hold"],
             y_max=0,
             **common,
         )
