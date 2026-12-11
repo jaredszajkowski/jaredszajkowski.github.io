@@ -1,7 +1,7 @@
 ---
 title: "Investigating A VIX Trading Signal, Part 3: Trading"
-description: A brief look at finding a trading signal based on moving averages of the VIX.
-summary: A brief look at finding a trading signal based on moving averages of the VIX.
+description: A running log of VIX options trades based on the signal from part 2, with positions and profit/loss by volatility period.
+summary: A running log of VIX options trades based on the signal from part 2, with positions and profit/loss by volatility period.
 slug: investigating-a-vix-trading-signal-part-3-trading
 date: 2025-03-03 00:00:01+0000
 lastmod: 2026-11-24 00:00:01+0000
